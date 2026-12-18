@@ -1,0 +1,272 @@
+---
+title: "用不到 20 美元的廉价 VPS 搭一个稳定的独享落地节点：VLESS + REALITY 部署与 BBR 优化实录"
+description: "记录如何把一台年付不到 20 美元的美东廉价 VPS 改造成稳定的自建落地节点：用前置中转 + VLESS/REALITY 解决直连断流，再通过排查 sysctl 和开启 BBR + fq + 大缓冲，把上传速度从 0.26 Mbps 拉回 3.27 Mbps。"
+date: 2026-12-18
+tags: ["VPS", "Xray", "VLESS", "REALITY", "BBR", "Linux", "网络优化"]
+categories: ["技术分享"]
+cover: ./cover.webp
+---
+
+手头有一台年付不到 20 美元的美东 KVM VPS，配置是 2 vCPU、2.5 GB 内存，系统装的 Ubuntu 24.04。
+
+平时我有很明确的需求：需要一个稳定、独享的美国出口 IP，主要用来访问各类 AI 服务和海外站点，避免公共节点那种万人骑的 IP 动不动触发风控或验证码；同时体验也不能太卡，至少日常查资料、写代码、传文件要顺手。
+
+但之前在这台机器上踩过不少坑。最早试过跑 WireGuard、Hysteria2 这类直连 UDP 协议，刚连上的时候还行，可廉价机房普通线路跨境直连实在太不稳定，经常用几个小时就莫名断流，或者晚高峰波动到几乎不可用。
+
+折腾了一圈之后，我换了个思路：**不再指望廉价 VPS 直接扛跨境传输，而是把它降级成「纯落地节点」**，前面套一层稳定的中转节点，再把 VPS 的内核网络参数调好。整套方案跑下来，稳定性完全是两个量级。
+
+这篇就完整记录一下整个搭建、排查和内核调优的过程。
+
+## 一、架构思路：前置中转 + 自建落地
+
+以前直连不稳定，本质上是把两件事混在了一起：既要这台廉价 VPS 负责「国内到境外的跨境链路」，又要它负责「干净的美国出口 IP」。但年付不到 20 美元的机房，国际出口和回国线路本来就一般，硬扛跨境 UDP 断流是迟早的事。
+
+拆开职责后，链路变成了标准的链式代理：
+
+```text
+本地客户端 ──▶ 前置中转节点（如香港） ──▶ 自建美东 VPS（落地） ──▶ 目标网站
+```
+
+- **前置节点**：只负责「国内 → 境外」这一段，挑一个延迟低、不丢包的香港中转节点，保证第一跳稳住。
+- **自建 VPS（落地节点）**：只负责最后一跳出口，对外暴露的是自己独享的美国 IP。
+
+在落地协议的选择上，我最终用了 **VLESS + TCP + XTLS-Vision + REALITY**，原因很实际：
+
+1. **走 TCP，兼容性最好**：很多前置中转节点对 UDP 转发支持很一般，甚至直接丢弃或限速；落地走 TCP 基本不会在转发层踩坑。
+2. **不用申请域名和 TLS 证书**：REALITY 可以直接借用目标站点的 TLS 指纹，省掉买域名、配证书、续签这一堆事。
+3. **独立高位端口，不抢 443**：这台 VPS 上原本就跑着 Nginx 等服务占用了 `443` 端口，REALITY 直接监听一个独立高位端口（比如 `24443`），和现有业务完全隔离，互不干扰。
+4. **伪装与流控**：SNI 选了 `www.microsoft.com`，配合 `xtls-rprx-vision` 流控减少特征暴露。
+
+## 二、服务端部署：安装并配置 Xray-core
+
+### 1. 安装 Xray-core
+
+直接使用官方安装脚本即可：
+
+```bash
+bash -c "$(curl -L https://github.com/XTLS/Xray-install/raw/main/install-release.sh)" @ install
+```
+
+安装完成后，用 `xray version` 确认版本正常。
+
+### 2. 生成认证参数
+
+部署 VLESS + REALITY 需要三个随机参数：UUID、X25519 密钥对、ShortId。直接在 VPS 上生成：
+
+```bash
+# 生成 UUID
+xray uuid
+
+# 生成 X25519 密钥对（Private key 放服务端，Public key 给客户端）
+xray x25519
+
+# 生成 8 字节十六进制 shortId
+openssl rand -hex 8
+```
+
+把生成的 `UUID`、`Private key`、`Public key` 和 `shortId` 先记下来，下面写配置和拼客户端链接都会用到。
+
+### 3. 编写服务端配置
+
+编辑 `/usr/local/etc/xray/config.json`，把尖括号里的占位符替换成你刚才生成的值：
+
+```json
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "listen": "0.0.0.0",
+      "port": 24443,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "id": "<YOUR_UUID>",
+            "flow": "xtls-rprx-vision"
+          }
+        ],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "reality",
+        "realitySettings": {
+          "show": false,
+          "dest": "www.microsoft.com:443",
+          "xver": 0,
+          "serverNames": [
+            "www.microsoft.com"
+          ],
+          "privateKey": "<YOUR_PRIVATE_KEY>",
+          "shortIds": [
+            "<YOUR_SHORT_ID>"
+          ]
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "protocol": "freedom",
+      "tag": "direct"
+    },
+    {
+      "protocol": "blackhole",
+      "tag": "block"
+    }
+  ]
+}
+```
+
+### 4. 设置权限、放行防火墙并启动
+
+配置文件里包含私钥，顺手把属主和权限收紧，然后放行 `24443/tcp` 并设为开机自启：
+
+```bash
+chown root:xray /usr/local/etc/xray/config.json
+chmod 640 /usr/local/etc/xray/config.json
+
+ufw allow 24443/tcp
+
+systemctl enable --now xray
+systemctl status xray
+```
+
+看到 `active (running)` 且没有报错，服务端就算跑起来了。
+
+### 5. 客户端导入与链式代理设置
+
+按下面的模板拼出 `vless://` 分享链接（注意 `pbk` 填的是客户端用的 **Public key**，不是服务端的私钥）：
+
+```text
+vless://<YOUR_UUID>@<YOUR_VPS_IP>:24443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.microsoft.com&fp=chrome&pbk=<YOUR_PUBLIC_KEY>&sid=<YOUR_SHORT_ID>&type=tcp#US-Landing
+```
+
+以我常用的 Shadowrocket 为例：
+
+1. 把上面的链接导入 Shadowrocket，生成落地节点。
+2. 点开这个节点的详情页，找到 **「代理通过」**，选择你的前置中转节点（比如香港节点）。
+3. 选中这个落地节点连接，然后打开 `ip.sb` 或 `curl ip.sb` 验证出口 IP——确认已经变成自己 VPS 的美国 IP，链式代理就通了。
+
+## 三、问题排查：刚搭好时，为什么上传只有 0.26 Mbps？
+
+节点是通了，但刚测速的时候体验并不好：
+
+- **Speedtest**：下载 `11.18 Mbps`，上传只有可怜的 `0.26 Mbps`，延迟 `447 ms`。
+- **Cloudflare 测速**：下载 `27.8 Mbps`，上传 `1.05 Mbps`，延迟 `648 ms`，抖动高达 `531 ms`，而且下载曲线爬坡非常慢，要等好几秒速度才慢慢涨上去。
+
+下载勉强能看，但 `0.26 Mbps` 的上传和 `531 ms` 的抖动，发个稍微大点的请求或者上传图片都会明显卡顿。问题出在哪？我按从底层到上层的顺序逐层排了一遍。
+
+### 1. 先看 VPS 负载和网卡
+
+先排除了机器过载或网卡异常的可能：
+
+- 系统负载只有 `0.03`，可用内存还有 `1.5 GiB`，完全不吃紧。
+- 检查 `eth0` 网卡统计，零丢包。
+
+### 2. 再测 VPS 本地直连出网能力
+
+接着在 VPS 本机直接测到 Cloudflare 的网络质量，看看是不是机房本身带宽拉胯：
+
+- 本机到 Cloudflare 下载约 `145 Mbps`，上传约 `162 Mbps`。
+- `ping 1.1.1.1` 平均 `12.9 ms`，零丢包。
+
+这一步很关键——它直接证明了 **VPS 自身的网络和机房带宽完全没问题**，瓶颈不在硬件，也不在机房出口。
+
+### 3. 检查内核网络参数，找到症结
+
+既然机器和带宽都健康，那大概率是操作系统 TCP 协议栈的参数没针对高延迟链路调过。用 `sysctl` 一查，果然全是 Ubuntu 24.04 的默认配置：
+
+```bash
+sysctl net.ipv4.tcp_congestion_control
+# cubic（未加载 tcp_bbr）
+
+sysctl net.core.default_qdisc
+# pfifo_fast
+
+sysctl net.core.rmem_max net.core.wmem_max
+# 212992（约 208 KB）
+
+sysctl net.ipv4.tcp_mtu_probing
+# 0
+```
+
+症结一下子就清楚了。
+
+在「国内 → 香港 → 美东」这种 200 ms 以上的高延迟跨境链路上，**BDP（带宽时延积）比较大**。Ubuntu 默认的 `cubic` 拥塞控制算法是基于丢包来判断拥塞的，再配上只有 `208 KB` 的收发缓冲区上限，只要跨洋链路出现一点轻微抖动或偶发丢包，`cubic` 就会把发送窗口剧烈砍半，而小缓冲区又把在途数据量死死卡住。结果就是：**上传速度直接被锁死在几百 Kbps，下载速度爬坡极慢**。
+
+### 4. 顺手排查前置节点是否二次绕路
+
+排查过程中还有个很实用的小技巧：如果把日志打开或者直接看 `journalctl -u xray`，观察连入 VPS 的来源 IP，就能判断你的前置节点是不是在悄悄做二次绕路。
+
+比如有些中转节点出口套了 Cloudflare WARP，请求先从香港绕去别的地区再打到你的美东 VPS，白白多出几十上百毫秒延迟。如果发现入站来源 IP 异常，顺手换一个更干净的前置节点，延迟也能降一截。
+
+## 四、内核优化：开启 BBR + fq + 调大 TCP 缓冲
+
+定位清楚之后，优化就很直接了：换上适合高延迟长肥管道的 **BBR 拥塞控制** + **fq 队列调度**，把 TCP 收发缓冲区上限提到 16 MB，再打开 MTU 探测避免分片丢包。
+
+### 1. 加载 BBR 模块并配置开机自启
+
+```bash
+modprobe tcp_bbr
+echo "tcp_bbr" > /etc/modules-load.d/bbr.conf
+```
+
+### 2. 写入 sysctl 优化配置
+
+新建 `/etc/sysctl.d/99-tcp-bbr.conf`：
+
+```bash
+cat <<'EOF' > /etc/sysctl.d/99-tcp-bbr.conf
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+
+net.core.rmem_max = 16777216
+net.core.wmem_max = 16777216
+net.ipv4.tcp_rmem = 4096 131072 16777216
+net.ipv4.tcp_wmem = 4096 65536 16777216
+
+net.ipv4.tcp_mtu_probing = 1
+EOF
+```
+
+### 3. 热生效并验证
+
+直接用 `sysctl -p` 让配置立即生效，**不需要重启 VPS**，也不会影响机器上正在跑的其他服务：
+
+```bash
+sysctl -p /etc/sysctl.d/99-tcp-bbr.conf
+```
+
+然后确认 BBR 模块和参数都已经真正吃上：
+
+```bash
+lsmod | grep bbr
+sysctl net.core.default_qdisc net.ipv4.tcp_congestion_control net.core.rmem_max net.core.wmem_max
+```
+
+看到 `tcp_bbr` 已加载，且 `default_qdisc = fq`、`tcp_congestion_control = bbr`、`rmem_max / wmem_max = 16777216` 就说明生效了。
+
+> **注意**：内核参数生效后，记得在客户端（比如 Shadowrocket）里**断开再重新连接一次**，让新建立的 TCP 连接用上 BBR 和新的缓冲区配置，否则旧连接还是按原来的参数在跑。
+
+## 五、优化前后实测对比与总结
+
+重连之后，用同样的两个测速工具重新跑了一遍，变化非常明显：
+
+| 测速工具 | 指标 | 优化前（cubic + 默认缓冲） | 优化后（BBR + fq + 16MB 缓冲） | 变化 |
+| --- | --- | --- | --- | --- |
+| Speedtest | 下载 | 11.18 Mbps | 14.82 Mbps | 提升约 33% |
+| Speedtest | 上传 | 0.26 Mbps | 3.27 Mbps | **提升 12 倍+** |
+| Speedtest | 延迟 | 447 ms | 246 ms（加载延迟 255 / 272 ms） | 下降约 45% |
+| Cloudflare | 下载 | 27.8 Mbps（爬坡极慢） | 26 Mbps（爬坡明显更快） | 起速更稳 |
+| Cloudflare | 上传 | 1.05 Mbps | 2.52 Mbps | **翻倍以上** |
+| Cloudflare | 延迟 | 648 ms | 420 ms | 下降约 35% |
+| Cloudflare | 抖动 | 531 ms | 269 ms | **直接砍半** |
+
+几点实际感受：
+
+1. **上传和抖动的改善最直观**：以前网页发个图片、或者在终端里传点东西都卡得难受，开启 BBR + fq + 16MB 缓冲后，Speedtest 上传直接从 `0.26 Mbps` 涨到 `3.27 Mbps`，Cloudflare 抖动直接砍半，日常浏览网页、用 AI 工具和写代码已经非常顺畅。
+2. **链式代理救活了廉价 VPS**：不到 20 美元一年的机器，直连确实难堪大用，但只让它当落地节点、配合 VLESS + REALITY 走 TCP，既拿到了独享美国 IP，又彻底告别了以前隔几小时就断流的毛病。
+3. **关于延迟的物理上限**：优化后的 `~246 ms` 基本已经贴近「国内 → 香港 → 美东」这条链路的物理往返下限了。软件和内核层面能抠的差不多就到这里，如果以后还想继续压低延迟，那就只能换美西机房，或者上带优化线路的 VPS 了。

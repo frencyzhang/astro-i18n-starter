@@ -1,0 +1,272 @@
+---
+title: "Building a Stable, Dedicated Exit Node on a Cheap VPS for Under $20: Deploying VLESS + REALITY and Tuning BBR"
+description: "How I turned a cheap US East VPS that costs under $20 a year into a stable self-hosted exit node: adding an upstream relay plus VLESS/REALITY to fix dropped direct connections, then digging through sysctl and enabling BBR + fq with larger buffers to bring upload speed back from 0.26 Mbps to 3.27 Mbps."
+date: 2026-12-18
+cover: ./cover.webp
+tags: ["VPS", "Xray", "VLESS", "REALITY", "BBR", "Linux", "Network Tuning"]
+categories: ["Tech Sharing"]
+---
+
+I have a cheap KVM VPS on the US East Coast that costs less than $20 a year. It comes with 2 vCPUs and 2.5 GB of memory, and runs Ubuntu 24.04.
+
+My needs are pretty clear. I want a stable, dedicated US exit IP, mainly for accessing various AI services and overseas sites, so I can avoid the shared IPs of public nodes that are used by thousands of people and constantly trigger risk controls or CAPTCHAs. At the same time, it shouldn't be too laggy: at the very least, looking things up, writing code, and transferring files day to day should feel smooth.
+
+But I had hit quite a few pitfalls on this machine before. Early on I tried direct UDP protocols like WireGuard and Hysteria2. They were fine right after connecting, but a cheap data center on ordinary routes is simply too unstable for cross-border direct connections. After a few hours of use, traffic would often drop for no apparent reason, or fluctuate during evening peak hours until it was nearly unusable.
+
+After going around in circles, I changed my approach: **instead of expecting a cheap VPS to handle cross-border transport directly, I downgraded it to a "pure exit node"**, put a stable relay node in front of it, and then tuned the VPS's kernel network parameters. With the whole setup running, stability is on a completely different level.
+
+This post is a complete record of the setup, troubleshooting, and kernel tuning process.
+
+## 1. Architecture: Upstream Relay + Self-Hosted Exit
+
+The earlier instability of direct connections came down to mixing two jobs together: this cheap VPS was expected to handle both the "cross-border link from mainland China to overseas" and a "clean US exit IP." But a data center that costs under $20 a year usually has mediocre international and return-to-China routes, so dropped cross-border UDP connections were only a matter of time.
+
+Once the responsibilities are separated, the path becomes a standard proxy chain:
+
+```text
+Local client ──▶ Upstream relay node (e.g. Hong Kong) ──▶ Self-hosted US East VPS (exit) ──▶ Target website
+```
+
+- **Upstream node**: only responsible for the "mainland China → overseas" leg. Pick a Hong Kong relay node with low latency and no packet loss to keep the first hop stable.
+- **Self-hosted VPS (exit node)**: only responsible for the final outbound hop, exposing a dedicated US IP of your own.
+
+For the exit protocol, I ended up using **VLESS + TCP + XTLS-Vision + REALITY**, for very practical reasons:
+
+1. **TCP offers the best compatibility**: many upstream relay nodes handle UDP forwarding poorly, or even drop or throttle it outright; running the exit leg over TCP basically avoids pitfalls at the forwarding layer.
+2. **No domain or TLS certificate needed**: REALITY can borrow the TLS fingerprint of a target site directly, saving you from buying a domain, configuring certificates, and renewing them.
+3. **A separate high port that doesn't compete for 443**: this VPS was already running Nginx and other services occupying port `443`, so REALITY simply listens on a separate high port (for example `24443`), completely isolated from existing services, with no interference either way.
+4. **Camouflage and flow control**: I chose `www.microsoft.com` as the SNI, together with `xtls-rprx-vision` flow control to reduce fingerprint exposure.
+
+## 2. Server Deployment: Installing and Configuring Xray-core
+
+### 1. Install Xray-core
+
+Just use the official install script:
+
+```bash
+bash -c "$(curl -L https://github.com/XTLS/Xray-install/raw/main/install-release.sh)" @ install
+```
+
+After installation, run `xray version` to confirm the version is fine.
+
+### 2. Generate the Authentication Parameters
+
+Deploying VLESS + REALITY requires three random parameters: a UUID, an X25519 key pair, and a ShortId. Generate them directly on the VPS:
+
+```bash
+# Generate a UUID
+xray uuid
+
+# Generate an X25519 key pair (Private key goes on the server, Public key goes to the client)
+xray x25519
+
+# Generate an 8-byte hexadecimal shortId
+openssl rand -hex 8
+```
+
+Write down the generated `UUID`, `Private key`, `Public key`, and `shortId` first; you'll need them below when writing the config and assembling the client link.
+
+### 3. Write the Server Configuration
+
+Edit `/usr/local/etc/xray/config.json`, replacing the placeholders in angle brackets with the values you just generated:
+
+```json
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "listen": "0.0.0.0",
+      "port": 24443,
+      "protocol": "vless",
+      "settings": {
+        "clients": [
+          {
+            "id": "<YOUR_UUID>",
+            "flow": "xtls-rprx-vision"
+          }
+        ],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "reality",
+        "realitySettings": {
+          "show": false,
+          "dest": "www.microsoft.com:443",
+          "xver": 0,
+          "serverNames": [
+            "www.microsoft.com"
+          ],
+          "privateKey": "<YOUR_PRIVATE_KEY>",
+          "shortIds": [
+            "<YOUR_SHORT_ID>"
+          ]
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "protocol": "freedom",
+      "tag": "direct"
+    },
+    {
+      "protocol": "blackhole",
+      "tag": "block"
+    }
+  ]
+}
+```
+
+### 4. Set Permissions, Open the Firewall, and Start
+
+Since the config file contains the private key, tighten its owner and permissions while you're at it, then open `24443/tcp` and enable the service at boot:
+
+```bash
+chown root:xray /usr/local/etc/xray/config.json
+chmod 640 /usr/local/etc/xray/config.json
+
+ufw allow 24443/tcp
+
+systemctl enable --now xray
+systemctl status xray
+```
+
+If you see `active (running)` with no errors, the server side is up.
+
+### 5. Client Import and Proxy Chain Setup
+
+Assemble a `vless://` share link from the template below (note that `pbk` takes the **Public key** used by the client, not the server's private key):
+
+```text
+vless://<YOUR_UUID>@<YOUR_VPS_IP>:24443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=www.microsoft.com&fp=chrome&pbk=<YOUR_PUBLIC_KEY>&sid=<YOUR_SHORT_ID>&type=tcp#US-Landing
+```
+
+Using Shadowrocket, the client I usually use, as an example:
+
+1. Import the link above into Shadowrocket to create the exit node.
+2. Open the details page of this node, find **"Proxy Through"** (代理通过), and select your upstream relay node (for example, a Hong Kong node).
+3. Select this exit node and connect, then open `ip.sb` or run `curl ip.sb` to check the exit IP. Once you confirm it has changed to your VPS's US IP, the proxy chain is working.
+
+## 3. Troubleshooting: Why Was Upload Only 0.26 Mbps Right After Setup?
+
+The node was working, but the first speed tests were disappointing:
+
+- **Speedtest**: download `11.18 Mbps`, upload a pitiful `0.26 Mbps`, latency `447 ms`.
+- **Cloudflare speed test**: download `27.8 Mbps`, upload `1.05 Mbps`, latency `648 ms`, jitter as high as `531 ms`, and the download curve ramped up very slowly, taking several seconds before the speed gradually climbed.
+
+Download was barely acceptable, but with `0.26 Mbps` upload and `531 ms` jitter, sending a slightly larger request or uploading an image caused noticeable lag. Where was the problem? I checked layer by layer, from the bottom up.
+
+### 1. First, Check VPS Load and the Network Interface
+
+I first ruled out an overloaded machine or an abnormal network interface:
+
+- System load was only `0.03`, with `1.5 GiB` of available memory, so nothing was under strain.
+- The `eth0` interface statistics showed zero packet loss.
+
+### 2. Next, Test the VPS's Own Direct Outbound Connectivity
+
+Next, I tested network quality from the VPS itself directly to Cloudflare, to see whether the data center's own bandwidth was the weak link:
+
+- From the machine to Cloudflare, download was about `145 Mbps` and upload about `162 Mbps`.
+- `ping 1.1.1.1` averaged `12.9 ms`, with zero packet loss.
+
+This step is crucial: it directly proved that **the VPS's own network and the data center bandwidth were perfectly fine**, so the bottleneck was neither the hardware nor the data center's outbound link.
+
+### 3. Check the Kernel Network Parameters and Find the Root Cause
+
+Since both the machine and the bandwidth were healthy, the most likely culprit was that the operating system's TCP stack parameters had never been tuned for a high-latency link. A quick look with `sysctl` confirmed it: everything was at Ubuntu 24.04 defaults:
+
+```bash
+sysctl net.ipv4.tcp_congestion_control
+# cubic (tcp_bbr not loaded)
+
+sysctl net.core.default_qdisc
+# pfifo_fast
+
+sysctl net.core.rmem_max net.core.wmem_max
+# 212992 (about 208 KB)
+
+sysctl net.ipv4.tcp_mtu_probing
+# 0
+```
+
+The root cause became clear right away.
+
+On a high-latency cross-border path like "mainland China → Hong Kong → US East" with more than 200 ms of latency, the **BDP (bandwidth-delay product) is relatively large**. Ubuntu's default `cubic` congestion control algorithm judges congestion based on packet loss, and combined with a receive/send buffer limit of only `208 KB`, even slight jitter or occasional packet loss on the transoceanic link causes `cubic` to sharply halve the sending window, while the small buffers strictly cap the amount of data in flight. The result: **upload speed is locked at a few hundred Kbps, and download speed ramps up extremely slowly**.
+
+### 4. While at It, Check Whether the Upstream Node Takes a Detour
+
+There's also a handy little trick from the troubleshooting process: if you turn on logging or simply look at `journalctl -u xray` and watch the source IPs connecting to the VPS, you can tell whether your upstream node is quietly taking an extra detour.
+
+For example, some relay nodes route their outbound traffic through Cloudflare WARP, so requests go from Hong Kong to another region before reaching your US East VPS, adding tens to hundreds of milliseconds of latency for nothing. If the inbound source IPs look unusual, switching to a cleaner upstream node can also shave off some latency.
+
+## 4. Kernel Tuning: Enabling BBR + fq and Increasing TCP Buffers
+
+Once the cause was clear, the fix was straightforward: switch to **BBR congestion control**, which suits high-latency long fat pipes, plus **fq queue scheduling**, raise the TCP receive/send buffer limits to 16 MB, and enable MTU probing to avoid fragmentation-related packet loss.
+
+### 1. Load the BBR Module and Enable It at Boot
+
+```bash
+modprobe tcp_bbr
+echo "tcp_bbr" > /etc/modules-load.d/bbr.conf
+```
+
+### 2. Write the sysctl Tuning Configuration
+
+Create `/etc/sysctl.d/99-tcp-bbr.conf`:
+
+```bash
+cat <<'EOF' > /etc/sysctl.d/99-tcp-bbr.conf
+net.core.default_qdisc = fq
+net.ipv4.tcp_congestion_control = bbr
+
+net.core.rmem_max = 16777216
+net.core.wmem_max = 16777216
+net.ipv4.tcp_rmem = 4096 131072 16777216
+net.ipv4.tcp_wmem = 4096 65536 16777216
+
+net.ipv4.tcp_mtu_probing = 1
+EOF
+```
+
+### 3. Apply Without Rebooting and Verify
+
+Use `sysctl -p` to apply the configuration immediately. **No VPS reboot is needed**, and it won't affect other services running on the machine:
+
+```bash
+sysctl -p /etc/sysctl.d/99-tcp-bbr.conf
+```
+
+Then confirm that the BBR module and the parameters have actually taken effect:
+
+```bash
+lsmod | grep bbr
+sysctl net.core.default_qdisc net.ipv4.tcp_congestion_control net.core.rmem_max net.core.wmem_max
+```
+
+If you see that `tcp_bbr` is loaded, and `default_qdisc = fq`, `tcp_congestion_control = bbr`, and `rmem_max / wmem_max = 16777216`, the settings are in effect.
+
+> **Note**: after the kernel parameters take effect, remember to **disconnect and reconnect once** in the client (for example, Shadowrocket) so that newly established TCP connections use BBR and the new buffer settings; otherwise old connections will keep running with the previous parameters.
+
+## 5. Before-and-After Test Comparison and Summary
+
+After reconnecting, I ran the same two speed test tools again, and the change was very noticeable:
+
+| Speed Test | Metric | Before (cubic + default buffers) | After (BBR + fq + 16MB buffers) | Change |
+| --- | --- | --- | --- | --- |
+| Speedtest | Download | 11.18 Mbps | 14.82 Mbps | Up about 33% |
+| Speedtest | Upload | 0.26 Mbps | 3.27 Mbps | **12x+ improvement** |
+| Speedtest | Latency | 447 ms | 246 ms (loaded latency 255 / 272 ms) | Down about 45% |
+| Cloudflare | Download | 27.8 Mbps (very slow ramp-up) | 26 Mbps (noticeably faster ramp-up) | More stable start |
+| Cloudflare | Upload | 1.05 Mbps | 2.52 Mbps | **More than doubled** |
+| Cloudflare | Latency | 648 ms | 420 ms | Down about 35% |
+| Cloudflare | Jitter | 531 ms | 269 ms | **Cut in half** |
+
+A few takeaways from actual use:
+
+1. **The improvements in upload and jitter are the most noticeable**: before, sending an image on a web page or transferring something in the terminal was painfully slow. After enabling BBR + fq + 16MB buffers, Speedtest upload jumped straight from `0.26 Mbps` to `3.27 Mbps`, and Cloudflare jitter was cut in half. Everyday web browsing, using AI tools, and writing code are now very smooth.
+2. **The proxy chain revived the cheap VPS**: a machine that costs under $20 a year really isn't up to much as a direct connection, but letting it act only as an exit node, together with VLESS + REALITY over TCP, gives me a dedicated US IP and finally puts an end to the connections dropping every few hours.
+3. **On the physical limit of latency**: the optimized `~246 ms` is basically close to the physical round-trip floor of the "mainland China → Hong Kong → US East" path. There's not much more to squeeze out at the software and kernel level; if I want to lower latency further in the future, the only options are moving to a US West data center or switching to a VPS with optimized routes.
