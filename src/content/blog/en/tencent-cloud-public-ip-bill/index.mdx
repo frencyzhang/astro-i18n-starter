@@ -1,0 +1,230 @@
+---
+title: "My Tencent Cloud Public IP Bill Doubled. Where Was the Traffic Going?"
+description: "Our video service was using the server’s own public IP to send snapshots to another container on the same machine. Then I found a few more addresses worth changing."
+date: 2026-12-18
+cover: ./cover.webp
+tags: ["Tencent Cloud", "Docker", "Nginx", "Cost Optimization"]
+categories: ["Developer Notes"]
+---
+
+At 9:26 this morning, I got a message.
+
+> Traffic dropped by half after yesterday’s changes. We went from 2.77 GB an hour to 1.34 GB.
+
+So it worked. I’d finished one server yesterday and still had the other one to do today.
+
+While writing this up, I put the two traffic charts side by side. **Last night, I changed the configuration on one server and outbound traffic fell on both. Today, when I changed the second server, its traffic fell again.**
+
+## How much more did we pay?
+
+Yesterday I’d been telling people we’d spent a few hundred yuan more than usual on traffic. Then I exported the bill and did the math. The “Public IP” line on our Tencent Cloud bill went from CNY 790.31 in October to CNY 1,700.98 in November. **That’s an extra CNY 910.67.**
+
+Back in March, we’d paid just 42 yuan. By June, we were already paying over 500. The bill had kept creeping up every month, but November was hard to miss.
+
+I could break the bill down by product, project, and region. What I wanted to know was how much traffic came from people watching video and how much came from our own services talking to each other. The spreadsheet couldn’t tell me that, so I opened the `.env` files and Nginx configs on both servers.
+
+## A server sending a photo to itself
+
+Both machines share a virtual private cloud (VPC) on Tencent Cloud. I’ll call them A and B. I’ve used example addresses, ports, and service names throughout, keeping the connections between them intact. A’s private IP is `10.0.0.11` and B’s is `10.0.0.12`.
+
+Server A runs WVP, our video platform. When a camera takes a snapshot, WVP saves the image to MinIO. The upload endpoint in WVP’s config was A’s public IP.
+
+I checked `docker ps` again. There they were, WVP and MinIO, on the very same machine.
+
+I found more public addresses in the application running on A. It was connecting to MySQL, Redis, and Elasticsearch on B through B’s public IP.
+
+[Tencent Cloud’s FAQ](https://www.tencentcloud.com/document/product/1242/70655) says that traffic between two elastic public IPs incurs public network charges. I switched those connections to B’s private IP first. Whether a server calling its own public IP cost us anything extra is still an open question. The bill doesn’t break that out.
+
+Before switching WVP’s Redis connection, I connected through each address and selected the same logical database. Both connections returned `PONG`. So would a completely different Redis server. I compared the `run_id` values from [`INFO server`](https://redis.io/docs/latest/commands/info/). They matched. Now I knew I was talking to the same instance.
+
+## What I changed on Server A
+
+I grouped the settings by the service making the request. That mattered even for MySQL. The application on A used a database on B, while WVP used one on A itself. With Redis, both used the same instance on B, but the application used database 0 and WVP used database 6.
+
+**Application backend on A**
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Service | Before | After |
+| --- | --- | --- |
+| MySQL | B’s public IP | `10.0.0.12:3307` |
+| Redis | B’s public IP | `10.0.0.12:6379` |
+| Elasticsearch | B’s public IP | `10.0.0.12:9200` |
+| MinIO | A’s public IP | `minio:9000` |
+| Person detection | A’s public IP | `detector:8000` |
+| Media API | A’s public IP | `10.0.0.11:90` |
+| ZLM recordings | A’s public IP | `10.0.0.11` |
+| RTSP snapshots | A’s public IP | `10.0.0.11` |
+
+</div>
+
+**WVP on A**
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Connection | Before | After |
+| --- | --- | --- |
+| MySQL | A’s public IP | `127.0.0.1:3307` |
+| Redis | B’s public IP | `10.0.0.12:6379` |
+| Snapshot upload | A’s public IP | `127.0.0.1:9000` |
+| Backend fetching a snapshot | A’s public IP | `minio:9000` |
+
+</div>
+
+Those last two rows refer to the same picture in the same MinIO bucket. Why use a loopback address to write it and a Docker service name to read it?
+
+## Which address should I use for MinIO?
+
+WVP uses Docker’s `host` network mode, so it shares the host’s network stack. MinIO already published its port on the host. That made `127.0.0.1` a perfectly good address for WVP to upload a picture.
+
+The application backend on A needed to reach MinIO too. I tried A’s private IP from a shell on the host and got a 200. I tried it from inside the backend container and couldn’t connect.
+
+Then I started a temporary container from the backend image, attached it directly to MinIO’s Docker network, and tried the service name. Here’s how the tests lined up.
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Request from | Target | Result |
+| --- | --- | --- |
+| Host | Private IP | HTTP 200 |
+| Backend | Public IP | TCP connected |
+| Backend | Private IP | Connection failed |
+| Test container | `minio` | HTTP 200 |
+
+</div>
+
+The backend, MinIO, and the person detection service belonged to three separate Compose projects, each with its own default network. Inside the backend container, `127.0.0.1` pointed back to the backend itself. Copying WVP’s settings wouldn’t work either.
+
+I kept the backend on its original network so the frontend could still reach it. Then I attached it to the other two networks. Now it could [reach those services by name](https://docs.docker.com/compose/how-tos/networking/).
+
+### One backend container, three Docker IPs
+
+When I ran `docker inspect` on A, the same backend container had three different IPs. Each network gave it an address of its own. Grouping the containers by network made it easier to follow a request.
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Network / container | Container IP | Gateway |
+| --- | --- | --- |
+| App / backend | `172.20.0.2` | `172.20.0.1` |
+| App / frontend | `172.20.0.3` | `172.20.0.1` |
+| Storage / backend | `172.21.0.3` | `172.21.0.1` |
+| Storage / MinIO | `172.21.0.2` | `172.21.0.1` |
+| Detection / backend | `172.22.0.3` | `172.22.0.1` |
+| Detection / detector | `172.22.0.2` | `172.22.0.1` |
+
+</div>
+
+When the backend calls `minio:9000`, the connection goes from `172.21.0.3` to `172.21.0.2` on the storage network. Those IPs can change when containers are recreated, so I use them for troubleshooting and keep service names in the config. WVP shares the host network and has no separate Docker IP.
+
+I was still reluctant to restart the backend. I used `docker-compose run` to start a temporary container with the new configuration and tried both endpoints from there. MinIO’s health check returned 200. The person detection endpoint returned 405. It didn’t accept my GET request, but at least I could reach it. To find out whether it could actually spot a person, I’d have to send it an image.
+
+In the application’s `.env` file, two MinIO settings sat a few lines apart. I changed just one of them.
+
+- `MINIO_ENDPOINT` is where the backend connects. I changed it to `http://minio:9000`.
+- `MINIO_URL_PREFIX` goes into the image URLs we send to users. I kept the public domain.
+
+My container knows where `minio` is. How would a user’s browser know?
+
+I made the same distinction for our media server, ZLMediaKit (ZLM). I switched API calls, recording downloads, and RTSP snapshots to private addresses. The cameras kept sending video to the same addresses, and viewers kept using the same playback URLs.
+
+## What the same service name meant on Server B
+
+B runs its own copy of the application. Both backend configs point to B’s private IP for MySQL, but A uses port `3307` and B uses `3327`. I had to keep the original port for each one.
+
+Here’s what I checked in the output of `docker-compose config` on B. I tested connectivity before the switch. I didn’t verify every live backend connection afterward.
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Service | Before | New setting |
+| --- | --- | --- |
+| MySQL | B’s public IP | `10.0.0.12:3327` |
+| Redis | B’s public IP | `10.0.0.12:6389` |
+| Elasticsearch | B’s public IP | `10.0.0.12:9201` |
+| MinIO | B’s public IP | `10.0.0.12:9010` |
+| Snapshots on A | No mapping | `10.0.0.11:9000` |
+| Person detection | Unset | `10.0.0.11:8000` |
+| Media API | A’s public IP | `10.0.0.11:90` |
+| ZLM recordings | A’s public IP | `10.0.0.11` |
+| RTSP snapshots | A’s public IP | `10.0.0.11` |
+
+</div>
+
+The two MinIO destinations were easy to mix up. B stores its own files in its local MinIO instance on port `9010`. The snapshot URLs from WVP, though, contain `minio:9000`, and those pictures live on A. I added an `extra_hosts` entry to B’s backend container so that `minio` would resolve to A’s private IP. Both storage health checks returned 200.
+
+### One path, two different servers
+
+B’s frontend Nginx was using B’s public IP to reach the backend on the same machine. I followed the setup on A and put the Docker service name in all seven proxy rules.
+
+Then I got to `/wvp/`.
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Route | Before | After |
+| --- | --- | --- |
+| Seven application routes | B’s public IP | `api` |
+| WVP over HTTP | B’s public IP | `wvp-server` |
+| WVP over HTTPS | A’s public IP | `wvp-server` |
+
+</div>
+
+My first instinct was to give each WVP server a name and keep the split. Then I went back to the environment variables for both backends. **Both applications were already using WVP on A.** That HTTP route pointing to B was left over from an older setup.
+
+After recreating the frontend container, I ran `getent hosts` inside it. The name `api` resolved to the backend container on B at `172.23.0.2`. Both WVP routes used `wvp-server`, which resolved to A’s private IP, `10.0.0.11`. I requested `/wvp/` over HTTP and HTTPS and got a 200 both times.
+
+## Why I changed four lines and held off on reloading Nginx
+
+I thought I was just about done. Then I checked the config for the public domain on A that afternoon and found another layer.
+
+I’d been looking at Nginx inside the frontend containers. A also runs Nginx on the host to handle HTTPS. Four routes still pointed to A’s own public IP. They handled the application API, IoT requests, WebSocket connections, and an integration API.
+
+I changed all four upstream addresses to `127.0.0.1`. The config passed `nginx -t`. A direct `curl` request from the host to the backend returned 401. I hadn’t sent credentials, so that was exactly the response I expected.
+
+But I remembered setting up a list of trusted proxies in Tomcat when we worked on video playback. Which address would Tomcat actually see? I sent one request a second from the host while running `tcpdump` in the backend container’s network namespace.
+
+From 14:16:14 to 14:16:16, I could match all three requests to their TCP connection attempts.
+
+**I was connecting to `127.0.0.1`, and the backend saw all three connections coming from the Docker gateway.** In the table above, that’s `172.20.0.2` seeing a connection from `172.20.0.1`. The gateway was missing from the trusted proxy list.
+
+What does that have to do with watching a video?
+
+The browser connects over HTTPS. Nginx terminates TLS and forwards the request to the backend over HTTP. The backend relies on the `X-Forwarded-Proto` header from a trusted proxy to tell which protocol the browser used. Our code uses that information to decide whether to return a `ws://` or `wss://` playback URL.
+
+If [Tomcat doesn’t trust the proxy](https://tomcat.apache.org/tomcat-10.1-doc/config/valve.html#Remote_IP_Valve), a user could log in just fine and still end up with a video that won’t play.
+
+Adding the gateway to the list would take one line in `.env`. Applying it would mean recreating the backend container. I didn’t want to drop everyone’s connections in the middle of the day. I decided to wait until the evening, when I could test login, WebSockets, and playback together.
+
+## Why did traffic drop on B when I changed A?
+
+The message I got this morning was about B. Last night I’d only touched A.
+
+I pulled up the last 24 hours of outbound internet traffic for both servers in Tencent Cloud, one data point per hour. At first glance, the lines started at about the same height. Then I noticed the scales. A’s chart topped out at 1.56 GB and B’s at 3.13 GB. Here they are on the same scale.
+
+![Hourly outbound internet traffic fell on both servers when I changed A in the evening. Around noon the next day, B dropped again while A stayed low.](./outbound-traffic.svg)
+
+*Redrawn from two Tencent Cloud screenshots for December 17–18. The plotted values are estimates. Shading marks the approximate times of the changes.*
+
+**I changed A a little after 7 p.m.** It had been sending about 1.2 GB an hour over the internet. By 9 p.m., that was down to roughly 180 MB an hour. B’s traffic dropped around the same time. The figures from this morning’s message put B at 2.77 GB an hour before and 1.34 GB after, a drop of about 51.6%.
+
+Think about a query from A to MySQL on B. A might send a few lines of SQL and get a large result set back. If A connects to B’s public IP, **A sends the query, but B sends the results out over the public network**. Changing the address on A can bring down the outbound traffic recorded on B.
+
+**Today it was B’s turn, between 11 a.m. and noon.** B had spent the night hovering around 1.3 GB an hour. It dropped again, this time to a little over 100 MB an hour. A stayed low.
+
+These were the highest and lowest hourly readings Tencent Cloud reported for that 24-hour window.
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Server | Hourly high | Hourly low |
+| --- | --- | --- |
+| A | 1.31 GB | 162.61 MB |
+| B | 2.84 GB | 113.90 MB |
+
+</div>
+
+The two drops lined up with the two configuration changes. The charts can’t tell me how much of each drop came from MySQL, Redis, or file transfers. I can rule out those four lines in A’s host Nginx config, though. Both drops had already happened, and I still hadn’t reloaded Nginx on the host.
+
+## Will we save 910 yuan a month?
+
+I don’t know yet.
+
+Comparing B’s highest hour at 2.84 GB with its lowest at 113.90 MB would give me an impressive percentage. I’ve only got two data points after that second drop, though, and I haven’t compared how many people were watching video or for how long.
+
+I’ll leave it here for now. When we have a bill for a full month on the new settings, I’ll pull up that “Public IP” line again.
