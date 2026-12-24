@@ -1,0 +1,298 @@
+---
+title: "Google Search Console MCP 能查什么？两个接口，八种用法"
+description: "我把 Google Search Console 接到了 Codex，查了下它开放的全部接口。从列出站点和权限，到查页面、关键词、品牌词和 AI 搜索点击，文中有可直接用的提问示例、参数表和个人模式配置截图。"
+date: 2026-12-24
+cover: ./cover.webp
+tags: ["Google Search Console", "Codex", "MCP", "SEO", "OAuth"]
+categories: ["技术分享"]
+---
+
+看到 [Fabien SEO 在 X 上的这条帖子](https://x.com/fabienr34/status/2135464623382184244)，我把 Google Search Console（GSC）接到了 Codex。原帖提到连 AI Overviews 和 AI Mode 的点击都能查。我还想知道，平时在 GSC 里做的那些事，有多少可以直接交给 Codex？
+
+2026 年 12 月 24 日，我向 `https://searchconsole.googleapis.com/mcp` 发了一次 `tools/list` 请求。Google 的服务端一共返回了**两个只读接口**。
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 [&_td]:[overflow-wrap:anywhere] max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| 接口 | 能拿到什么 |
+| --- | --- |
+| `sites_list` | 当前账号能看到哪些站点、每个站点的标识和权限 |
+| `query` | 指定资源在一段时间内的点击、展示、点击率和平均排名，具体指标取决于报告 |
+
+</div>
+
+比如，「这个页面最近有哪些词带来点击」可以查。「这个页面收录了吗」得用网址检查。即使一个页面查不到点击，也不能据此判断它没被收录。[Search Console API](https://developers.google.com/webmaster-tools/v1/api_reference_index) 还有网址检查、站点地图管理、添加和删除资源等功能，这次的 MCP 列表里都没有。
+
+下面先说两个接口怎么用，再拿八个具体问题试试。还没接好的话，可以直接跳到[文末的 Codex 配置和授权截图](#在-codex-里配置-gsc-mcp)。
+
+<details class="rounded-lg border border-[var(--border)] p-4">
+<summary class="cursor-pointer font-semibold">怎么确认 Google 现在开放了哪些接口？</summary>
+
+我用下面这条命令向服务端请求工具列表，最后用 `jq` 只保留工具名和只读标记。这一步不需要传自己的密钥，要查站点数据才需要授权。
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```bash
+curl -fsS https://searchconsole.googleapis.com/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' |
+  jq -r '.result.tools[] | [.name, .annotations.readOnlyHint] | @tsv'
+```
+
+</div>
+
+我拿到的是 `query true` 和 `sites_list true`。想核对参数，把最后一行换成 `jq '.result.tools[] | {name, inputSchema, outputSchema}'`。这里的 `tools/list` 是 MCP 用来列出工具的协议方法，不算一个 GSC 接口。
+
+</details>
+
+## sites_list 能看到哪些网站？
+
+我一般先让 Codex 列一遍站点。尤其是一个域名在 GSC 里加过好几次的时候，直接说域名很容易查错。
+
+> 调用 gsc 的 sites_list，把资源地址和我的权限列成表格。同一域名下的域名资源、网址前缀资源分开列，保留 siteUrl 原值。
+
+这个接口不用传参数。本文的 JSON 都是 MCP 调用工具时传给 `tools/call` 的 `params`，在 Codex 里直接用上面的中文提问就行。
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```json
+{"name": "sites_list", "arguments": {}}
+```
+
+</div>
+
+返回的 `siteEntry` 数组里，主要看这几个字段。
+
+- **`siteUrl`** 是下一步要传的资源标识。`sc-domain:example.com` 覆盖整个域名，`https://www.example.com/` 只覆盖这个网址前缀。两份数据有重叠，别相加。
+- **`permissionLevel`** 是账号在这个资源上的权限。`SITE_OWNER`、`SITE_FULL_USER`、`SITE_RESTRICTED_USER` 分别代表所有者、完整权限用户和受限用户。`SITE_UNVERIFIED_USER` 没有数据访问权限。
+- **`platformProperty`** 出现在 `sc-creator-profile:` 开头的[平台资源](https://developers.google.com/webmaster-tools/v1/sites/list)上，里面有平台名 `platform`，有时还有账号标识 `handle`。
+
+## query 怎么把页面和关键词对上？
+
+从 GSC 导出来的表，页面在一张，关键词在另一张。把两张表都按点击量排个序，第一行的词和第一行的网址也未必有关系。
+
+拿一个具体问题来说，**过去 28 天，哪些词给这篇文章带来了点击？** 我会把页面写进筛选条件，把搜索词放在分组里。这样返回的每一行都是这个页面对应的一个词。
+
+> 用 gsc 的 query 查 sc-domain:example.com，时间从 2026-11-25 到 2026-12-22。只看 `https://example.com/guide/` 这个页面的网页搜索，按搜索词分组，列出点击最多的 20 个词。
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```json
+{
+  "name": "query",
+  "arguments": {
+    "siteUrl": "sc-domain:example.com",
+    "startDate": "2026-11-25",
+    "endDate": "2026-12-22",
+    "type": "WEB",
+    "scope": "OVERALL",
+    "dataState": "FINAL",
+    "dimensions": ["QUERY"],
+    "dimensionFilterGroups": [{
+      "groupType": "AND",
+      "filters": [{
+        "dimension": "PAGE",
+        "operator": "EQUALS",
+        "expression": "https://example.com/guide/"
+      }]
+    }],
+    "aggregationType": "AUTO",
+    "rowLimit": 20,
+    "startRow": 0
+  }
+}
+```
+
+</div>
+
+如果想反过来查「这个词把人带到了哪几个页面」，就用 `QUERY` 筛选那个词，按 `PAGE` 分组。想一次拿到每个页面和搜索词的对应关系，也可以把 `dimensions` 设成 `["PAGE", "QUERY"]`，去掉固定页面的筛选条件。
+
+返回的 `rows` 里，`keys` 按分组顺序排列。上面的例子中，`keys[0]` 是搜索词。换成页面和词两列，`keys[0]` 就是网址，`keys[1]` 才是词。其余几列是点击 `clicks`、展示 `impressions`、点击率 `ctr` 和平均排名 `position`。`ctr` 返回的是小数，比如 `0.047` 显示成 4.7%。
+
+## 我会拿它查的八个问题
+
+下面用 `sc-domain:example.com` 代替真实站点。第一次提问时把它换成 `sites_list` 返回的原值，后面在同一个会话里接着问就行。
+
+### 1. 最近的增长来自网页、图片，还是 Discover？
+
+> 用 gsc 查 sc-domain:example.com。先按天找出网页搜索最近一个数据完整的日期。以这一天为截止日，对比最近两个连续的 28 天。分别查 WEB、IMAGE、VIDEO、DISCOVER 的点击和展示，列出每种来源两期的数字和差值。没有返回数据的单独标明。
+
+有时我只想知道某天的数据对不对，就先跟后台对一天。这次拿自己的站试，12 月 22 日的网页搜索是 40 次点击、5,357 次展示。查整段时间的总数时，去掉 `dimensions`，不用把明细一行行加起来。
+
+### 2. 哪些页面展示多，点的人却很少？
+
+> 看这个站最近 28 个完整日的网页搜索。按页面取数据，必要时翻页。拿到结果后，筛出展示至少 1,000 次、平均排名在第 4 到 15 名的页面。按展示从多到少取前 10 个，列出点击率，再分别查每页展示最多的 5 个词。
+
+这里有个容易忽略的地方。`rowLimit: 10` 通常拿到的是**点击最多**的十行。要找高展示、低点击的页面，先取十行再排序，恰好可能把最想看的页面漏掉了。展示量和排名这些数字也得拿到结果以后再筛。
+
+### 3. 同一篇文章，在不同国家的表现差多少？
+
+> 只看 `https://example.com/guide/` 最近 28 个完整日的网页搜索。筛选美国、加拿大和英国，按国家和设备分组，把每个市场的点击、展示、点击率和平均排名排在一起。
+
+这里用 `PAGE` 固定网址，`COUNTRY` 的多值筛选填 `USA`、`CAN`、`GBR`，再按 `COUNTRY` 和 `DEVICE` 分组。换成自己做的市场就能复用。
+
+### 4. 新增点击里，有多少来自品牌词？
+
+> 对比最近两个完整的 28 天，按 BRANDED_CLASSIFICATION 分组，分别列出品牌词和非品牌词的点击、展示以及变化量。先确认这个资源有没有品牌分类数据。
+
+Google 只给搜索量和展示量足够的顶层资源提供这项分类。按品牌分类分组或筛选时，同一次请求不能再加搜索词筛选。如果改用品牌名正则自己算一遍，记得标明是自己的匹配规则。
+
+### 5. 哪些页面以富媒体搜索结果等样式出现？
+
+> 先只按 SEARCH_APPEARANCE 分组，看看这个站最近 28 个完整日出现过哪些搜索结果样式。再用每个实际返回的样式做筛选，分别按 PAGE 查出点击最多的 5 个页面。
+
+[Google 建议分两次查](https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data)。第一次单独查展示样式，第二次才按页面分组。这样也不用猜自己的网站有没有某种富媒体搜索结果。
+
+### 6. 今天的点击少了，是从几点开始的？
+
+> 用 HOUR 和 HOURLY_ALL 查最近 48 小时的网页搜索。标出 firstIncompleteHour 和之后仍在更新的时段。把今天已经完整的小时和昨天相同时段对比，图上标清时区。
+
+[小时数据最多能回看最近 10 天](https://developers.google.com/search/blog/2025/04/san-hourly-data)。时间按美国太平洋时间算。今天只统计到上午 10 点，就别跟昨天一整天比。
+
+### 7. 流量下降，具体掉在哪个页面、哪个词？
+
+> 对比最近两个完整的 28 天。按设备查点击变化，找出下降最多的设备。筛选这个设备类型，按减少的点击次数给页面排序。逐个筛选页面查搜索词，再看同一个词在其他设备上的表现。缺失的行标成「未返回」。
+
+我这次查的是一个游戏攻略站，挑了其中一个页面的一个词。前一期是 10 月 28 日到 11 月 24 日，后一期是 11 月 25 日到 12 月 22 日。
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 [&_td]:[overflow-wrap:anywhere] max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| 手机端 | 前 28 天 | 后 28 天 |
+| --- | ---: | ---: |
+| 点击 | 11 | 5 |
+| 展示 | 234 | 271 |
+| 点击率 | 4.70% | 1.85% |
+| 平均排名 | 7.95 | 8.05 |
+
+</div>
+
+搜这个词，前后都排在第 8 名左右，展示还多了 37 次。再看桌面端，两期都是 10 次点击。只看平均排名解释不了手机端少掉的这 6 次点击。我会先在手机上看看这个词的搜索结果，再决定要不要动标题。
+
+### 8. AI Overviews 和 AI Mode 带来了多少点击？
+
+> 用 WEB 查 2026 年 11 月 25 日到 12 月 22 日所有设备的完整数据。保持其他条件相同，分别用 OVERALL 和 GENERATIVE_AI 两个 scope 查全站点击，算出生成式 AI 点击占比。再按 PAGE 列出 AI 点击最多的 10 个页面。
+
+这个站当期网页搜索一共 1,203 次点击，**其中 271 次来自 Google 搜索里的生成式 AI 功能，占 22.5%**。271 已经算在 1,203 里面了。
+
+[这份报告](https://support.google.com/webmasters/answer/16984139)能按页面、日期、国家和设备查看 AI Overviews 和 AI Mode 的合计表现，拿不到具体搜索词，也没有平均排名。所以前面那个词少掉的 6 次点击，光靠这两份数据，还没法判断跟 AI 摘要有没有关系。
+
+## query 的 12 个参数怎么填？
+
+查数据时先填好站点、开始日期和结束日期，其他参数按需添加。下表来自 `tools/list` 返回的工具定义。查[Google 的 REST 文档](https://developers.google.com/webmaster-tools/v1/searchanalytics/query)时会看到 `generativeAi` 这样的拼法，传给 MCP 时用 `GENERATIVE_AI`。
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 [&_td]:[overflow-wrap:anywhere] max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| 参数 | 用法 |
+| --- | --- |
+| `siteUrl` | 照抄 `sites_list` 返回的资源标识 |
+| `startDate` | 开始日期，按美国太平洋时间填写 `YYYY-MM-DD` |
+| `endDate` | 结束日期，同样用太平洋时间。起止两天都算在内 |
+| `type` | 选报告，默认 `WEB` |
+| `searchType` | 旧字段，已弃用，直接填 `type` |
+| `scope` | 默认 `OVERALL` 包含 AI，`GENERATIVE_AI` 只看生成式 AI |
+| `dimensions` | 按什么分组。省略时查汇总 |
+| `dimensionFilterGroups` | 筛选要看的页面、词、市场等，可以按某个维度筛选但不按它分组 |
+| `dataState` | `FINAL` 只取已定稿数据，`ALL` 包括仍在更新的部分，按小时用 `HOURLY_ALL` |
+| `aggregationType` | 按资源或页面统计，通常保留 `AUTO` |
+| `rowLimit` | 每次返回的行数，默认 1,000，范围 1 到 25,000 |
+| `startRow` | 从第几行开始，第一行是 0。每次取 1,000 行，下一页从 1,000 开始 |
+
+</div>
+
+### 7 种报告和 8 个分组维度
+
+- **`type`** 可以选网页 `WEB`、图片 `IMAGE`、视频 `VIDEO`、搜索里的新闻标签页 `NEWS`、Google 新闻网站和应用 `GOOGLE_NEWS`、推荐内容 `DISCOVER`，以及包含 Google Lens、圈选即搜等来源的 `WEB_MULTIMODAL`。
+- **`dimensions`** 可以选日期 `DATE`、小时 `HOUR`、页面 `PAGE`、搜索词 `QUERY`、国家或地区 `COUNTRY`、设备 `DEVICE`、搜索结果样式 `SEARCH_APPEARANCE`、品牌分类 `BRANDED_CLASSIFICATION`。
+- **[生成式 AI 数据](https://developers.google.com/search/blog/2026/12/search-console-api-ai-platforms)** 从 2026 年 5 月 18 日起提供，仅支持 `WEB`、`WEB_MULTIMODAL` 和 `DISCOVER`。可用维度以[搜索](https://support.google.com/webmasters/answer/16984139)和 [Discover](https://support.google.com/webmasters/answer/16983858) 各自的报告为准。
+
+<details class="rounded-lg border border-[var(--border)] p-4">
+<summary class="cursor-pointer font-semibold">筛选条件怎么组合？</summary>
+
+`dimensionFilterGroups` 里的条件组要同时满足，组内 `groupType` 目前也只有 `AND`。可以按上述维度中的六个筛选，日期和小时通过时间范围控制。
+
+- `filters` 中每项填 `dimension`、`operator` 和 `expression`。运算符有 `EQUALS`、`NOT_EQUALS`、`CONTAINS`、`NOT_CONTAINS`、`INCLUDING_REGEX` 和 `EXCLUDING_REGEX`。页面和搜索词做精确匹配时注意大小写。
+- 同一维度有多个备选值时，`filterLists` 只支持 `COUNTRY` 和 `DEVICE`。每项填 `dimension` 和 `expressions` 数组，最多 1,000 个值，命中一个就算。别在 `filters` 和 `filterLists` 里同时筛选同一个维度。
+- 品牌分类筛选只支持 `EQUALS`，取值是 `BRANDED` 或 `NON_BRANDED`。
+
+</details>
+
+<details class="rounded-lg border border-[var(--border)] p-4">
+<summary class="cursor-pointer font-semibold">为什么明细加起来和全站总数对不上？</summary>
+
+看返回的 `responseAggregationType`。`BY_PROPERTY` 按资源统计，`BY_PAGE` 按规范网址统计。按页面筛选或分组时用 `AUTO`，不能指定 `BY_PROPERTY`。`DISCOVER` 和 `GOOGLE_NEWS` 也不支持按资源聚合，而且不返回平均排名。
+
+`BY_NEWS_SHOWCASE_PANEL` 只用于 `DISCOVER` 或 `GOOGLE_NEWS`，要求筛选 `NEWS_SHOWCASE` 展示样式，不能再按页面分组、筛选页面或叠加其他样式。
+
+另外，[Google 会省略部分明细](https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data#data_limits)。每个搜索类型每天最多能取到 5 万行，翻页也不保证拿到每个搜索词。查总数时单独发一次汇总请求。查近期数据时再看 `metadata` 里有没有 `firstIncompleteDate` 或 `firstIncompleteHour`，从那里开始的数据还会变化。
+
+</details>
+
+## 在 Codex 里配置 GSC MCP
+
+我用的是 macOS 上的 Codex CLI `0.172.0`。服务跑在 Google 那边，本机不用再装一个 MCP 服务。如果只有自己用，可以从 Google 的[个人模式](https://support.google.com/cloud/answer/15544987)开始。只有创建应用的账号能授权，适合在自己电脑上查自己的站。
+
+### 1. 用能看到网站的账号创建客户端
+
+先确认当前 Google 账号能在 [Search Console](https://search.google.com/search-console/) 里看到要查的网站，再用同一个账号打开[个人模式初始配置](https://console.cloud.google.com/auth/overview/personal)。如果浏览器里登了好几个账号，这一步尤其容易选错。
+
+我选了「创建新项目」，应用类型选「桌面应用」，名称填了 `Codex GSC MCP`，勾选「将此客户端用于 AI 赋能的智能体」。
+
+![个人模式初始配置，创建新项目，选择桌面应用并勾选将此客户端用于 AI 赋能的智能体](./images/personal-mode.jpg)
+
+看完并同意页面上的用户数据政策后，点「继续」。**先别关掉创建成功的弹窗，点「下载 JSON」。** 关掉以后就看不到完整的客户端密钥了。
+
+### 2. 在新项目里启用 API
+
+打开 [Google Search Console API](https://console.cloud.google.com/apis/library/searchconsole.googleapis.com)，看一眼顶部的项目名，切到刚才创建的项目，再点「启用」。
+
+![Google Search Console API 服务详情，服务名称为 searchconsole.googleapis.com，状态为已启用](./images/search-console-api.jpg)
+
+如果之前也建过测试项目，注意别看错了。老项目里显示「已启用」，新项目还得单独开一次。
+
+### 3. 给 Codex 配上只读权限
+
+只填地址去登录，我这里报了 `Dynamic client registration not supported`。[Google 的远程 MCP 不支持动态注册客户端](https://docs.cloud.google.com/mcp/authenticate-mcp)，所以要用到第一步下载的 JSON。
+
+打开自己电脑上的 `~/.codex/config.toml`，加上下面这段。如果已经有 `[mcp_servers.gsc]`，就修改原来的配置，别重复添加。
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```toml
+[mcp_servers.gsc]
+url = "https://searchconsole.googleapis.com/mcp"
+scopes = ["https://www.googleapis.com/auth/webmasters.readonly"]
+enabled_tools = ["sites_list", "query"]
+
+[mcp_servers.gsc.oauth]
+client_id = "YOUR_CLIENT_ID"
+client_secret = "YOUR_CLIENT_SECRET"
+callback_url = "http://127.0.0.1/"
+```
+
+</div>
+
+两个占位符分别换成 JSON 里 `installed.client_id` 和 `installed.client_secret` 的完整值。注意[只读权限地址](https://developers.google.com/webmaster-tools/v1/how-tos/authorizing)里的 `www.` 别漏掉。密钥会明文保存在[这份配置](https://learn.chatgpt.com/docs/config-file/config-reference)里，配置文件和 JSON 都留在本机，别传到 Git 仓库。
+
+在终端执行一次登录命令。
+
+<div class="[--bg-muted:#24292e]">
+
+```bash
+codex mcp login gsc
+```
+
+</div>
+
+浏览器打开后，选创建个人模式应用的账号，核对是查看 Search Console 数据的权限，再授权。新开一个 Codex 会话，让它调用 `sites_list`。看到自己的站点后，再用 `query` 查一天的数据，就能确认两个接口都通了。
+
+### 我遇到的 403 和 7 天授权限制
+
+我一开始建的是「外部」应用，发布状态是「测试」。第一次登录就报 `403: access_denied`。开发者是我，测试的人也是我，还得去 **Google Auth Platform → 目标对象 → 测试用户**，把自己的邮箱加进去。
+
+加完能查了，但[测试用户的授权和刷新令牌 7 天后都会过期](https://support.google.com/cloud/answer/15549945)。只读 GSC 数据也在这个限制里。我想点「发布应用」，按钮又是灰的，提示还缺首页和隐私权政策网址。
+
+![Google Cloud 的发布应用按钮呈灰色，提示需要应用名称、支持邮箱、首页和隐私权政策网址](./images/publish-disabled.png)
+
+后来我就用了上面的个人模式。已有的外部应用不能直接转成个人模式，所以我新建了项目，换掉配置里的客户端 ID 和密钥，重新跑了一次 `codex mcp login gsc`。原来的项目没动。
+
+个人模式不用发布应用，也没有测试用户每 7 天重新授权的限制。换了客户端或手动撤销了权限，还是需要重新登录。

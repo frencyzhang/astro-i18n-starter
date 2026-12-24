@@ -1,0 +1,298 @@
+---
+title: "What can Google Search Console MCP do? Two tools and eight ways to use them"
+description: "I connected Search Console to Codex and checked every tool Google’s MCP server listed. Here’s how to look up properties, match queries to pages, and measure branded and AI search traffic, with sample prompts and setup screenshots."
+date: 2026-12-24
+cover: ./cover.webp
+tags: ["Google Search Console", "Codex", "MCP", "SEO", "OAuth"]
+categories: ["Tech Sharing"]
+---
+
+I connected Google Search Console (GSC) to Codex after reading [Fabien SEO’s post on X](https://x.com/fabienr34/status/2135464623382184244). Fabien mentioned that I could even look up clicks from AI Overviews and AI Mode. That made me curious. How much of my usual work in Search Console could I do from Codex?
+
+On December 24, 2026, I sent a `tools/list` request directly to Google’s MCP server at `https://searchconsole.googleapis.com/mcp`. The complete response listed **two read-only tools**.
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 [&_td]:[overflow-wrap:anywhere] max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Tool | What it returns |
+| --- | --- |
+| `sites_list` | Search Console properties, their identifiers and my permissions |
+| `query` | Clicks, impressions, CTR and average position for a property and date range, depending on the report |
+
+</div>
+
+I can ask which search terms brought clicks to a page. To find out whether Google indexed that page, I still need URL Inspection. A page with no clicks might be indexed just fine. The [Search Console API](https://developers.google.com/webmaster-tools/v1/api_reference_index) also supports URL Inspection, sitemap management and adding or removing properties. None of those operations appeared in the MCP tool list.
+
+I’ll go through both tools and eight practical questions. If you haven’t connected yet, [jump to the Codex setup screenshots](#connecting-search-console-to-codex).
+
+<details class="rounded-lg border border-[var(--border)] p-4">
+<summary class="cursor-pointer font-semibold">How to check the live tool list yourself</summary>
+
+This command asks the server for its tool list and uses `jq` to show the name and read-only flag of each tool. I could list the tools without credentials. Reading a property’s data requires authorization.
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```bash
+curl -fsS https://searchconsole.googleapis.com/mcp \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' |
+  jq -r '.result.tools[] | [.name, .annotations.readOnlyHint] | @tsv'
+```
+
+</div>
+
+I got `query true` and `sites_list true`. To see the parameters and return fields, replace the last line with `jq '.result.tools[] | {name, inputSchema, outputSchema}'`. The MCP protocol uses `tools/list` for discovery, so it doesn’t count as a third Search Console tool.
+
+</details>
+
+## Which sites can I see with sites_list?
+
+I start by listing properties. If I’ve added the same domain to Search Console a few different ways, just giving Codex the domain name leaves room for a mix-up.
+
+> Call sites_list on the gsc server. Make a table of properties and my permissions. Keep domain properties and URL-prefix properties separate, even for the same domain. Show each siteUrl exactly as returned.
+
+This tool takes no arguments. The JSON examples here are the `params` object for an MCP `tools/call` request. In Codex, the plain English prompt above is enough.
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```json
+{"name": "sites_list", "arguments": {}}
+```
+
+</div>
+
+Look for these fields in the `siteEntry` array.
+
+- **`siteUrl`** is the property identifier to pass to the next tool. `sc-domain:example.com` covers the whole domain. `https://www.example.com/` covers that URL prefix. Their traffic overlaps, so don’t add the two totals.
+- **`permissionLevel`** can indicate an owner (`SITE_OWNER`), a full user (`SITE_FULL_USER`) or a restricted user (`SITE_RESTRICTED_USER`). A `SITE_UNVERIFIED_USER` has no access to the data.
+- **`platformProperty`** appears on [platform properties](https://developers.google.com/webmaster-tools/v1/sites/list) whose identifiers start with `sc-creator-profile:`. It includes a `platform` and sometimes a `handle`.
+
+## How does query match a search term to a page?
+
+A GSC export gives me one sheet for pages and another for queries. Sort both by clicks and the first search term might have nothing to do with the first URL.
+
+Say I want to know **what people searched for before clicking a particular article**. I filter to the page and group by search term. Each row then gives me one query for that page.
+
+> Use the gsc query tool for sc-domain:example.com from 2026-11-25 through 2026-12-22. Limit web search to `https://example.com/guide/`. Group by search term and show the 20 queries with the most clicks.
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```json
+{
+  "name": "query",
+  "arguments": {
+    "siteUrl": "sc-domain:example.com",
+    "startDate": "2026-11-25",
+    "endDate": "2026-12-22",
+    "type": "WEB",
+    "scope": "OVERALL",
+    "dataState": "FINAL",
+    "dimensions": ["QUERY"],
+    "dimensionFilterGroups": [{
+      "groupType": "AND",
+      "filters": [{
+        "dimension": "PAGE",
+        "operator": "EQUALS",
+        "expression": "https://example.com/guide/"
+      }]
+    }],
+    "aggregationType": "AUTO",
+    "rowLimit": 20,
+    "startRow": 0
+  }
+}
+```
+
+</div>
+
+For the reverse question, “Which pages got clicks for this term?”, filter by `QUERY` and group by `PAGE`. To get page and query pairs across the site, remove the page filter and set `dimensions` to `["PAGE", "QUERY"]`.
+
+Each item in `rows` has its `keys` in the order you specified. In the example above, `keys[0]` holds the search term. With page and query together, `keys[0]` holds the URL and `keys[1]` holds the term. The metrics are `clicks`, `impressions`, `ctr` and `position`. CTR comes back as a fraction, so `0.047` means 4.7%.
+
+## Eight questions to ask Codex
+
+Replace `sc-domain:example.com` in the first prompt with the exact property from `sites_list`. Keep the same conversation open for the follow-ups.
+
+### 1. Did growth come from web search, images or Discover?
+
+> Use gsc for sc-domain:example.com. Group web search by date to find the latest day with final data. Compare the two consecutive 28-day periods ending on that day. Fetch WEB, IMAGE, VIDEO and DISCOVER separately. Show clicks, impressions and changes for each source. Flag any report that returned no data.
+
+I like to check one day against the dashboard first. On my site, December 22 came back with 40 web clicks and 5,357 impressions. To get a total for the whole period, leave out `dimensions` and request the aggregate directly.
+
+### 2. Which pages get seen often but rarely clicked?
+
+> Use the last 28 complete days of web search. Group by page and paginate as needed. Once you have the rows, keep pages with at least 1,000 impressions and an average position from 4 to 15. Sort by impressions, show CTR for the top ten, then find the five most visible search terms for each.
+
+A request with `rowLimit: 10` usually gets you the ten rows with the most **clicks**. If you sort just those ten by impressions, you might miss the pages you wanted. Apply those numeric thresholds to the results after retrieval.
+
+### 3. How does one article perform in different countries?
+
+> Look at the last 28 complete days of web search for `https://example.com/guide/`. Filter to the US, Canada and the UK. Group by country and device, then compare clicks, impressions, CTR and average position across markets.
+
+Here I’d filter `PAGE` to the URL and use a multi-value `COUNTRY` filter with `USA`, `CAN` and `GBR`. The grouping dimensions are `COUNTRY` and `DEVICE`. Substitute the markets you work in.
+
+### 4. How much growth came from branded searches?
+
+> Compare two consecutive 28-day periods using final data. Check whether branded classification is available for this property. If it is, group by BRANDED_CLASSIFICATION and show clicks, impressions and changes for branded and non-branded searches.
+
+Google offers this breakdown for top-level properties with enough queries and impressions. You can’t add a search term filter to a request that groups or filters by brand classification. A regex for your brand name gives you a separate estimate under your own matching rules.
+
+### 5. Which pages appear in special search features?
+
+> For the last 28 complete days, group by SEARCH_APPEARANCE alone. Take each appearance value the site actually returned, use it as a filter, then group by PAGE to get the five pages with the most clicks for each feature.
+
+[Google recommends two steps](https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data). Getting the available features first saves you from guessing which ones the site qualifies for.
+
+### 6. What time did clicks start falling today?
+
+> Get the last 48 hours of web search with HOUR and HOURLY_ALL. Flag firstIncompleteHour and later hours that may still change. Compare today’s complete hours with the same hours yesterday. Label the time zone.
+
+[Hourly data goes back up to ten days](https://developers.google.com/search/blog/2025/04/san-hourly-data). Times are in US Pacific Time. If today’s figures only run through 10 a.m., use the same cutoff for yesterday.
+
+### 7. Which pages and queries lost clicks?
+
+> Compare the last two complete 28-day periods. Find the device type that lost the most clicks. Filter to it and rank pages by the absolute number of clicks lost. For each page, filter to that URL and find the queries that lost clicks. Check those queries on other devices too. Mark missing rows as “not returned.”
+
+I tried this on a game guide site I run. Here’s one query on one page, comparing October 28 through November 24 with November 25 through December 22.
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 [&_td]:[overflow-wrap:anywhere] max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Mobile | First 28 days | Next 28 days |
+| --- | ---: | ---: |
+| Clicks | 11 | 5 |
+| Impressions | 234 | 271 |
+| CTR | 4.70% | 1.85% |
+| Avg. position | 7.95 | 8.05 |
+
+</div>
+
+The page still ranked around eighth and gained 37 impressions. On desktop, the term got 10 clicks in each period. Average position alone doesn’t explain those six missing mobile clicks. I’d check the results on my phone before touching the title.
+
+### 8. How many clicks came from AI Overviews and AI Mode?
+
+> Get final WEB data across all devices for November 25 through December 22, 2026. Fetch total clicks twice with the same filters, once with scope OVERALL and once with GENERATIVE_AI. Calculate the AI share. Then group by PAGE and show the ten pages with the most AI clicks.
+
+Of the site’s 1,203 web search clicks, **271 came from generative AI features in Google Search, or 22.5%**. The total already includes those 271 clicks.
+
+[The report](https://support.google.com/webmasters/answer/16984139?hl=en) combines AI Overviews and AI Mode. It offers breakdowns by page, date, country and device, but no individual search terms or average position. I can’t use those figures to tell whether an AI Overview had anything to do with the six clicks that query lost.
+
+## A reference for all 12 query parameters
+
+Start with the property, start date and end date. The other fields are optional. The table uses the spellings from `tools/list`. Where [Google’s REST reference](https://developers.google.com/webmaster-tools/v1/searchanalytics/query) says `generativeAi`, for instance, the MCP tool takes `GENERATIVE_AI`.
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 [&_td]:[overflow-wrap:anywhere] max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Parameter | What to use |
+| --- | --- |
+| `siteUrl` | The exact identifier returned by `sites_list` |
+| `startDate` | First day in US Pacific Time, formatted as `YYYY-MM-DD` |
+| `endDate` | Last day in the same time zone. Both dates are inclusive |
+| `type` | Report type, defaults to `WEB` |
+| `searchType` | Deprecated. Use `type` |
+| `scope` | `OVERALL` includes AI by default. `GENERATIVE_AI` isolates AI features |
+| `dimensions` | Grouping fields. Omit for a total |
+| `dimensionFilterGroups` | Filters on pages, terms, markets and more. You can filter on a dimension without grouping by it |
+| `dataState` | `FINAL` for finalized results, `ALL` to include partial data, `HOURLY_ALL` for hourly data |
+| `aggregationType` | Count by property or page. Usually leave it on `AUTO` |
+| `rowLimit` | Rows per request, from 1 to 25,000. Defaults to 1,000 |
+| `startRow` | Zero-based offset. For pages of 1,000 rows, start at 0, then 1,000 |
+
+</div>
+
+### Seven report types and eight grouping dimensions
+
+- **`type`** covers web (`WEB`), images (`IMAGE`), video (`VIDEO`), the News tab in Search (`NEWS`), Google News on the web and in the app (`GOOGLE_NEWS`), Discover (`DISCOVER`), and searches such as Google Lens and Circle to Search (`WEB_MULTIMODAL`).
+- **`dimensions`** accepts `DATE`, `HOUR`, `PAGE`, `QUERY`, `COUNTRY`, `DEVICE`, `SEARCH_APPEARANCE` and `BRANDED_CLASSIFICATION`.
+- **[Generative AI data](https://developers.google.com/search/blog/2026/12/search-console-api-ai-platforms)** goes back to May 18, 2026 and is available for `WEB`, `WEB_MULTIMODAL` and `DISCOVER`. Check the [Search](https://support.google.com/webmasters/answer/16984139?hl=en) and [Discover](https://support.google.com/webmasters/answer/16983858?hl=en) reports for their respective dimensions.
+
+<details class="rounded-lg border border-[var(--border)] p-4">
+<summary class="cursor-pointer font-semibold">How can I combine filters?</summary>
+
+Every group in `dimensionFilterGroups` must match, and `AND` is the only supported `groupType`. Six grouping dimensions are available for filtering. Use the date range to limit time.
+
+- Each item in `filters` takes a `dimension`, `operator` and `expression`. Operators are `EQUALS`, `NOT_EQUALS`, `CONTAINS`, `NOT_CONTAINS`, `INCLUDING_REGEX` and `EXCLUDING_REGEX`. Exact page and query matches are case-sensitive.
+- `filterLists` supports multiple exact matches on `COUNTRY` and `DEVICE` only. Supply a `dimension` and an `expressions` array of up to 1,000 values. Any one can match. Keep each dimension in either `filters` or `filterLists`.
+- For brand classification use `EQUALS` with `BRANDED` or `NON_BRANDED`.
+
+</details>
+
+<details class="rounded-lg border border-[var(--border)] p-4">
+<summary class="cursor-pointer font-semibold">Why don’t the rows add up to my total?</summary>
+
+Look at `responseAggregationType`. `BY_PROPERTY` counts by property and `BY_PAGE` counts by canonical URL. Use `AUTO` when grouping or filtering by page, where `BY_PROPERTY` is unavailable. `DISCOVER` and `GOOGLE_NEWS` also exclude property aggregation and average position.
+
+`BY_NEWS_SHOWCASE_PANEL` requires `DISCOVER` or `GOOGLE_NEWS` and a `NEWS_SHOWCASE` appearance filter. You can’t also group or filter by page, or filter to a second appearance.
+
+[Google may omit detail rows](https://developers.google.com/webmaster-tools/v1/how-tos/all-your-data#data_limits). Each search type exposes up to 50,000 rows per day, so pagination can still miss terms. Get totals in a separate request. For recent data, check `metadata` for `firstIncompleteDate` or `firstIncompleteHour`. Results from that point onward may change.
+
+</details>
+
+## Connecting Search Console to Codex
+
+I used Codex CLI `0.172.0` on macOS. Google hosts the MCP server so I didn’t need to install a local service. If you’re the only user, try [Personal mode](https://support.google.com/cloud/answer/15544987?hl=en). Only the Google account that creates the app can authorize it.
+
+### 1. Create a desktop client with the right account
+
+Check that you can see your site in [Search Console](https://search.google.com/search-console/). Open [Personal mode onboarding](https://console.cloud.google.com/auth/overview/personal?hl=en) with that same Google account. It’s worth checking the avatar if you’re signed in to several accounts.
+
+I chose **Create a new project**, selected **Desktop app**, named it `Codex GSC MCP`, and checked **Use this client for an AI-powered agent**.
+
+![Personal mode onboarding with a new project, a desktop client named Codex GSC MCP and the AI agent option selected](./images/personal-mode.jpg)
+
+Review the user data policy. If you agree, check the box and click **Continue**. **Click Download JSON before you close the confirmation dialog.** You won’t be able to see the full client secret again once you close it.
+
+### 2. Enable the API in the new project
+
+Open the [Google Search Console API page](https://console.cloud.google.com/apis/library/searchconsole.googleapis.com?hl=en). Check the project picker at the top, switch to the project you just created, and click **Enable**.
+
+![Google Search Console API details showing searchconsole.googleapis.com with the status Enabled](./images/search-console-api.jpg)
+
+If you also started with a test project, check which project is showing **Enabled**. Each project has its own API settings.
+
+### 3. Give Codex read-only access
+
+When I tried signing in with just the endpoint URL, I got `Dynamic client registration not supported`. [Google’s remote MCP servers don’t support dynamic registration](https://docs.cloud.google.com/mcp/authenticate-mcp). That’s where the JSON file comes in.
+
+Add the following to `~/.codex/config.toml`. If you already have a `[mcp_servers.gsc]` section, update it in place.
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```toml
+[mcp_servers.gsc]
+url = "https://searchconsole.googleapis.com/mcp"
+scopes = ["https://www.googleapis.com/auth/webmasters.readonly"]
+enabled_tools = ["sites_list", "query"]
+
+[mcp_servers.gsc.oauth]
+client_id = "YOUR_CLIENT_ID"
+client_secret = "YOUR_CLIENT_SECRET"
+callback_url = "http://127.0.0.1/"
+```
+
+</div>
+
+Replace the placeholders with the full values of `installed.client_id` and `installed.client_secret` from the JSON file. Keep the `www.` in the [read-only scope](https://developers.google.com/webmaster-tools/v1/how-tos/authorizing). [Codex stores the secret in the config file](https://learn.chatgpt.com/docs/config-file/config-reference) in plain text, so keep both files out of Git.
+
+Run this in your terminal.
+
+<div class="[--bg-muted:#24292e]">
+
+```bash
+codex mcp login gsc
+```
+
+</div>
+
+When the browser opens, choose the account that created the Personal app. Check that the permission is to view Search Console data, then authorize it. In a new Codex session, ask `sites_list` for your properties and use `query` to pull one day of data. That checks both tools.
+
+### The 403 error and the seven-day limit
+
+I started with an **External** app in **Testing**. My first sign-in failed with `403: access_denied`. I was both the developer and the tester, but I still had to add my email address under **Google Auth Platform → Audience → Test users**.
+
+That worked. Then I learned that [test user authorization and refresh tokens expire after seven days](https://support.google.com/cloud/answer/15549945?hl=en), even with read-only Search Console access. **Publish app** was greyed out. The tooltip in my Chinese-language console asked for a homepage and a privacy policy URL.
+
+![The disabled Publish app button in Google Cloud. The tooltip asks for the app name, support email, homepage and privacy policy URL.](./images/publish-disabled.png)
+
+I switched to the Personal setup above. An existing External app can’t be converted, so I made a new project, replaced the client ID and secret in my config, and ran `codex mcp login gsc` again. I left the original project alone.
+
+Personal mode skips publishing and the weekly test user deadline. You’ll still need to sign in again if you change clients or revoke access.
