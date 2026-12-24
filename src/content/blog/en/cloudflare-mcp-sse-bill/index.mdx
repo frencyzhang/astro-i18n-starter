@@ -1,0 +1,120 @@
+---
+title: "I Traced a $12.50 Cloudflare Charge to an MCP Heartbeat"
+description: "Three Durable Object instances for my personal knowledge base were active for a combined 36.9 days. They used nine minutes of CPU time. My test stopped reading just before the interesting part."
+date: 2026-12-24
+cover: ./cover.webp
+tags: ["Cloudflare", "Durable Objects", "MCP", "Cost Optimization"]
+categories: ["Developer Notes"]
+---
+
+Six days ago I wrote about [my Tencent Cloud public IP bill doubling](/en/blog/tencent-cloud-public-ip-bill/). Today I was back in a billing dashboard, this time at Cloudflare.
+
+I had an extra **$12.50** on my bill.
+
+For the billing period from December 7 to January 7, I’d used about 64,300 of the million Durable Objects requests included in my plan. One row down, under Duration, was the entire $12.50.
+
+![Cloudflare’s Durable Objects usage panel shows zero dollars for requests and $12.50 for 3.263 billion milliseconds of duration, against 3.125 billion included](./images/duration-bill.webp)
+
+## How did I get 36.9 days out of half a month?
+
+I used Cloudflare’s GraphQL API to break down usage by Durable Objects namespace. As of 10:46 this morning, Beijing time, I could account for about 417,562 GB-s across the whole account. **407,717 GB-s, or 97.6%, came from one class** in my personal knowledge base, `McpSseSession`.
+
+![The Cloudflare dashboard shows McpSseSession bound to personal-kb with about 408k in duration and zero bytes stored](./images/mcp-sse-session.webp)
+
+The three instances of that class had been active for a combined 36.9 days. I added up their CPU time, too. It came to 542 seconds.
+
+**Nine minutes and two seconds.**
+
+I picked a single hour yesterday, from 1 to 2 p.m. in Beijing. The instances logged about 3,600 seconds of active time between them. They used 2.56 seconds of CPU time. Cloudflare recorded 460.8 GB-s.
+
+Where did 460.8 come from?
+
+[Cloudflare bills each instance for 128 MB of allocated memory](https://developers.cloudflare.com/durable-objects/platform/pricing/). Time spent waiting counts as long as the object is active or unable to hibernate. For that hour, the math worked out exactly. `3,600 × 0.128 = 460.8 GB-s`.
+
+That also explains the 3.125 billion milliseconds in the screenshot. Convert the allowance to seconds and multiply by 0.128, and you get 400,000 GB-s.
+
+I ran the numbers for a month. One instance awake around the clock for 30 days would use 331,776 GB-s, comfortably within the allowance. Two would use 663,552 GB-s.
+
+The part that stung was the rounding. Cloudflare **rounds the excess up to the next million GB-s**. I was only about 17,600 GB-s over the allowance across my whole account, and I’d already picked up the full $12.50 charge for that first million.
+
+## Why keep a connection open to look up a note?
+
+I’d added MCP to my personal knowledge base so I could look up notes and save things from an AI client. I went back through the code. Listing tools and looking up notes both went through `POST /mcp`. A regular Worker returned the results directly. Neither operation needed a Durable Object.
+
+Then I followed a client through the handshake. Right after it finished, there was one more request. **`GET /mcp`**.
+
+The client was using Streamable HTTP. Under the [2025-11-25 MCP transport specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports), it could also open a separate Server-Sent Events (SSE) stream to listen for messages from the server.
+
+I found the route in the old `mcp-sse.ts`. Once the GET passed authentication, the Worker routed it to a `McpSseSession` instance for that credential. Every 25 seconds the instance checked D1 to see if the credential was still valid and the credential still had access to the same knowledge bases. If everything checked out, it sent `: keepalive` and set another 25-second timer.
+
+What messages did my knowledge base actually have to send on that stream?
+
+I went through the code again. **After the initial greeting, all this listener ever got was a heartbeat.** The answer to my query had already come back in the POST response.
+
+## I even had a test for this
+
+Here are two lines from the old test.
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```js
+const chunk = await listener.read();
+assert.match(new TextDecoder().decode(chunk.value), /retry:|connected/);
+```
+
+</div>
+
+Read the first chunk, check that the stream opened, run a few more assertions, then close the connection in `finally`.
+
+This time I ran the old Worker locally in Miniflare. I sent a GET with a read-only test credential, `Accept: text/event-stream` and `MCP-Protocol-Version: 2025-11-25`. Then I let it sit. I didn’t call a single tool.
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre]:!text-xs max-sm:[&_pre_code]:!whitespace-pre-wrap">
+
+```text
++00.019 s   HTTP 200   text/event-stream
++00.019 s   retry: 3000
++00.019 s   : connected
++25.029 s   : keepalive
++50.037 s   : keepalive
++50.038 s   Client cancelled the stream
+```
+
+</div>
+
+My old test was happy by line three. The two lines after it were the ones I needed to see.
+
+My first suspicion was that I’d forgotten to clear the timer when a client disconnected. I found the cleanup code and even a 30-minute cap on each stream. But while the connection was healthy, there was always another `setTimeout` pending. That alone [keeps a Durable Object from hibernating](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/).
+
+Then I noticed the second line of the log, `retry: 3000`. I’d even suggested a three-second delay before reconnecting.
+
+Suppose a client connected at noon, got cut off at 12:30 and followed my hint to reconnect at 12:30:03.
+
+**With my 30-minute cap in place, the client would spend just three seconds of that hour disconnected.**
+
+The usage totals can’t tell me which clients reconnected, how often, or whether any connections leaked. A healthy stream running exactly as I’d written it was enough to keep the meter running.
+
+## This time I wanted a 405
+
+D1 and R2 already held the notes, permissions and files. The Durable Object handled the connection. I could drop the listener without moving any data.
+
+Clients still use `/mcp`. The Worker authenticates each POST, checks access to the knowledge base and returns the result. I repeated the same GET with the same credential against the new code. This was the entire response log.
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre]:!text-xs max-sm:[&_pre_code]:!whitespace-pre-wrap">
+
+```text
++00.021 s   HTTP 405   application/json
++00.021 s   Allow: POST
++00.022 s   Response complete
+```
+
+</div>
+
+That version of the MCP spec allows a server to return 405 if it doesn’t offer a separate listening stream. The official SDK client got the 405, listed the tools and called `list_notebooks` just fine. Clients that only support the older SSE transport need an upgrade.
+
+I added a step to my regression test. Connect three clients, call the tools, then **do nothing for 90 seconds**. Long enough for three heartbeats on the old version. This time there were no new requests and no open streams.
+
+Production switched to the new version at 11:31 this morning, Beijing time. The $12.50 is already on the bill. The change can only reduce future usage. I still need 24 to 48 hours of data. I want to see the Worker serving real MCP requests while the request count and duration for `McpSseSession` stay flat.
+
+I used to test MCP by asking it to look up a note. Once I got the note back, I was done.
+
+Now I’ll stick around a little longer to see what it does when I stop asking.

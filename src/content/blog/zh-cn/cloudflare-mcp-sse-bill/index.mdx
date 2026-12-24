@@ -1,0 +1,122 @@
+---
+title: "Cloudflare 账单多了 12.50 美元，原来 MCP 一直在等消息"
+description: "个人知识库的 3 个 Durable Object 实例累计活跃了 36.9 天，CPU 一共只跑了 9 分钟。这次我连上旧版，多等了 50 秒，看到了两行平时没留意的 keepalive。"
+date: 2026-12-24
+cover: ./cover.webp
+tags: ["Cloudflare", "Durable Objects", "MCP", "成本优化"]
+categories: ["开发随笔"]
+---
+
+六天前刚写完[腾讯云公网 IP 账单翻倍](/zh-cn/blog/tencent-cloud-public-ip-bill/)，今天又来查 Cloudflare 的账单了。
+
+这次多了 **12.50 美元**。
+
+12 月 7 日到明年 1 月 7 日这个账期，Durable Objects 的请求才用了 6.43 万次，套餐里有 100 万次。再往下看一行，「持续时间」超了。12.50 美元全在这一行。
+
+![Cloudflare 的 Durable Objects 用量明细，请求费用为 0 美元，持续时间为 32.63 亿毫秒，超过包含的 31.25 亿毫秒，费用为 12.50 美元](./images/duration-bill.webp)
+
+## 半个多月，怎么跑出了 36.9 天
+
+控制台把整个账户的用量加在了一起。我又用 Cloudflare 的 GraphQL 接口，按 Durable Objects 的命名空间拆开看了一下。
+
+截至今天上午 10 点 46 分，整个账户查到的用量约 41.76 万 GB-s。光我那个个人知识库里的 `McpSseSession` 就用了 **407,717 GB-s，占了 97.6%**。
+
+![Cloudflare 控制台中，personal-kb 绑定的 McpSseSession 持续时间约为 408k，已用存储为 0 B](./images/mcp-sse-session.webp)
+
+这个类有 3 个实例。把它们各自活跃的时间加起来，一共 36.9 天。再把 CPU 真正执行代码的时间加起来，542 秒。
+
+**9 分零 2 秒。**
+
+我挑了昨天下午 1 点到 2 点这一个小时看。实例累计活跃了约 3,600 秒，CPU 用了 2.56 秒，Cloudflare 记了 460.8 GB-s。
+
+460.8 这个数是怎么算出来的？
+
+按 [Cloudflare 的计费说明](https://developers.cloudflare.com/durable-objects/platform/pricing/)，每个实例按分配给它的 128 MB 内存计费。只要它还处于活跃状态，或者没法休眠，等着的时间也算。刚才那一个小时，正好是 `3,600 × 0.128 = 460.8 GB-s`。
+
+账单上那 31.25 亿毫秒的额度，换成秒再乘以 0.128，就是每月包含的 40 万 GB-s。
+
+我又拿计算器按了一下。一个实例整整挂 30 天，331,776 GB-s，还够用。换成两个，663,552 GB-s，就超了。
+
+最让我心疼的是，**超出的部分按每 100 万 GB-s 向上取整**。按上午查到的数，整个账户才超出约 1.76 万 GB-s，第一档的 12.50 美元就已经算上了。
+
+## 查一次笔记，为什么要一直连着
+
+我给个人知识库接了 MCP，方便在 AI 客户端里查笔记、存资料。翻了下代码，平时列工具、查笔记，走的都是 `POST /mcp`，普通的 Worker 就把结果返回了。这里压根儿没用到 Durable Objects。
+
+我又用官方 SDK 跑了一遍，发现握手完成后，客户端自己发了个 **`GET /mcp`**。
+
+明明用的是 Streamable HTTP，怎么还有长连接？我去翻了下 [MCP 2025-11-25 版的传输规范](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports)。原来除了发 POST，客户端还可以单独开一条 SSE 长连接，等服务端主动给它发消息。
+
+在旧版的 `mcp-sse.ts` 里，这条监听请求通过鉴权后，Worker 会按凭证找到对应的 `McpSseSession` 实例。每隔 25 秒，实例就去 D1 查一遍，看看凭证还在不在有效期内，能访问的知识库变了没有。都没问题，发一行 `: keepalive`，再设一个 25 秒的定时器。
+
+那我的知识库有什么消息要主动推给客户端呢？
+
+我把代码从头到尾翻了一遍。**这条用来监听通知的连接，除了刚连上时打声招呼，往后就只剩下心跳了。** 查笔记的结果，早就在原来那次 POST 里返回了。
+
+## 我还专门给它写过测试
+
+旧测试里有这么两行。
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```js
+const chunk = await listener.read();
+assert.match(new TextDecoder().decode(chunk.value), /retry:|connected/);
+```
+
+</div>
+
+读到第一块数据，确认连上了。测完其他几项，在 `finally` 里把连接关掉。
+
+这次我把旧版跑起来，用一个只读测试凭证，带上 `Accept: text/event-stream` 和 `MCP-Protocol-Version: 2025-11-25`，发完 GET 就放着，什么工具都没调。下面是本地 Miniflare 的实测记录。
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre]:!text-xs max-sm:[&_pre_code]:!whitespace-pre-wrap">
+
+```text
++00.019 s   HTTP 200   text/event-stream
++00.019 s   retry: 3000
++00.019 s   : connected
++25.029 s   : keepalive
++50.037 s   : keepalive
++50.038 s   Client cancelled the stream
+```
+
+</div>
+
+以前我读到第三行就满意了。后面那两行，才是这回要看的。
+
+我一开始还怀疑，客户端断开以后，是不是忘了清定时器？翻到 `close()`，里面有 `clearTimeout()`，单条连接也设了 30 分钟上限。可只要连接还好好的，下一次 `setTimeout` 就已经排上了。[Cloudflare 的休眠条件](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/)里写得很清楚，有这样的定时器，实例就不能休眠。
+
+再看日志第二行，`retry: 3000`。我还特意告诉了客户端，断了可以隔 3 秒再来连。
+
+假设中午 12 点连上，12 点半准时断开，客户端照着这个提示，12 点 30 分零 3 秒又连了回来。
+
+这么一算，**单次连接最多半小时，可从 12 点到 1 点，客户端总共只断了 3 秒。**
+
+线上到底有没有客户端这么连，断开后有没有泄漏，光看这份用量还说不准。可就算每次都清理得干干净净，连接正常开着的这 30 分钟，照样计费。
+
+## 这次，GET 返回 405 才算通过
+
+笔记、文件和权限都在原来的 D1、R2 里。这个 Durable Object 只管连接，去掉这条监听也用不着搬数据。
+
+改完以后，客户端还是连 `/mcp`，每次 POST 单独鉴权、检查知识库权限，查完就返回。再用刚才的凭证发同一个 GET，结果只有三行。
+
+<div class="text-left [--bg-muted:#24292e] max-sm:[&_pre]:!text-xs max-sm:[&_pre_code]:!whitespace-pre-wrap">
+
+```text
++00.021 s   HTTP 405   application/json
++00.021 s   Allow: POST
++00.022 s   Response complete
+```
+
+</div>
+
+前面那版 MCP 规范允许服务端用 405 告诉客户端，这里不提供单独的监听。用官方客户端实测，拿到 405 以后，照样能列出工具，也能调 `list_notebooks` 查到有权限访问的知识库。只支持旧版 SSE 的客户端得先升级。
+
+我在回归测试里加了一步。让 3 个客户端连上，调完工具，**放着 90 秒，什么都别干**。够旧版发三次心跳了。这次没有新请求，也没有一条挂着的流。
+
+今天上午 11 点 31 分，线上切到了新版。这笔 12.50 美元已经记上了，改代码只能少花以后的钱。接下来还得看够 24 到 48 小时。等我照常用它查几次笔记，对着 Worker 的请求记录，再看 `McpSseSession` 那边的请求数和持续时间有没有继续往上涨。
+
+以前测 MCP，我会问一句「帮我查一下笔记」，查出来就算好了。
+
+现在还得再等一会儿，看看我不问了，它在干什么。
