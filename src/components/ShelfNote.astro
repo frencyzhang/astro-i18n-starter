@@ -1,0 +1,143 @@
+---
+import { Image } from "astro:assets";
+import { render, type CollectionEntry } from "astro:content";
+import { useTranslations, type Lang } from "@/i18n";
+
+interface Props {
+  book: CollectionEntry<"books">;
+  href: string;
+  topic: string;
+}
+
+const { book, href, topic } = Astro.props;
+const t = useTranslations(Astro.currentLocale as Lang);
+const { title, date, author, cover, status, description, rating } = book.data;
+const statusLabels = {
+  recommended: t({ en: "Recommended", "zh-cn": "力荐" }),
+  reading: t({ en: "Reading", "zh-cn": "在读" }),
+  finished: t({ en: "Finished", "zh-cn": "已读完" }),
+  unfinished: t({ en: "Unfinished", "zh-cn": "未读完" }),
+};
+const { headings } = await render(book);
+const chapters = headings.filter(heading => heading.depth === 2);
+const isoDate = date.toISOString().slice(0, 10);
+---
+
+<article class="note" hidden>
+  <div class="leaf">
+    <div class="meta">
+      <span>{topic}</span><time datetime={isoDate}>{isoDate.replaceAll("-", ".")}</time>
+      <span>{statusLabels[status]}</span>
+      {rating != null && <span>★ {rating.toFixed(1)}</span>}
+    </div>
+    <h2>{title}</h2>
+    {author && <p class="writer">{author}</p>}
+    <p class="summary">{description}</p>
+    {chapters.length > 0 && (
+      <ol aria-label={t({ en: "Sections", "zh-cn": "笔记目录" })}>
+        {chapters.map(({ slug, text }, index) => (
+          <li>
+            <a href={`${href}#${slug}`}>
+              <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+              {text.replace(/^([一二三四五六七八九十]+、|(?:[IVX]+|\d+)\.\s+)/, "")}
+            </a>
+          </li>
+        ))}
+      </ol>
+    )}
+    <a class="read" href={href}>
+      {t({ en: "Read full notes", "zh-cn": "阅读完整笔记" })}<span aria-hidden="true">→</span>
+    </a>
+  </div>
+  {cover && (
+    <a class="portrait" href={href} aria-label={title}>
+      <Image src={cover} alt="" width={Math.min(800, cover.width)} loading="lazy" />
+    </a>
+  )}
+</article>
+
+<style>
+  .note:not([hidden]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+    gap: clamp(30px, 6vw, 90px);
+    align-items: center;
+    min-height: calc(var(--book-height) + 108px);
+    padding-block: 36px;
+  }
+
+  .leaf { padding-inline-start: 2vw; }
+  .meta, .meta > * {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: .85rem;
+    color: var(--accent);
+  }
+  .meta > * + *::before { content: "·"; }
+  h2 {
+    margin-top: 16px;
+    font: 700 clamp(1.9rem, 3.2vw, 3.25rem)/1.2 var(--font-title);
+    letter-spacing: .01em;
+    text-wrap: balance;
+    overflow-wrap: anywhere;
+  }
+  h2:lang(en) { font-family: var(--font-serif); }
+  .writer { margin-top: 12px; font-size: .95rem; }
+  .summary {
+    margin-block: 1.35em 1em;
+    color: var(--text-primary);
+    font: 1.15rem/1.85 var(--font-serif);
+  }
+  ol a {
+    display: flex;
+    gap: 16px;
+    align-items: baseline;
+    padding-block: 5px;
+  }
+  ol span {
+    font: .8rem var(--font-mono);
+    color: var(--text-secondary);
+  }
+  .read {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin-top: 20px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  ol a:hover { color: var(--accent); }
+  .read:hover { text-decoration: underline; text-underline-offset: .3em; }
+  .portrait { justify-self: center; transform: rotate(2deg); }
+  .portrait img {
+    display: block;
+    max-height: var(--book-height);
+    width: auto;
+    border-radius: 2px 5px 5px 2px;
+    box-shadow: 2px 16px 30px -8px rgb(30 20 10 / .32);
+  }
+
+  @media (max-width: 700px) {
+    .note:not([hidden]) {
+      grid-template-columns: minmax(0, 1fr) 27%;
+      gap: 0 6%;
+      padding-block: 30px 0;
+      min-height: 0;
+    }
+    .leaf { display: contents; }
+    .portrait {
+      grid-area: 2 / 2 / 4 / 3;
+      width: 100%;
+      margin-top: 16px;
+    }
+    .meta, .meta > * { gap: 7px; font-size: .8rem; }
+    h2 { font-size: clamp(1.45rem, 6.6vw, 1.85rem); }
+    .meta, .summary, ol, .read { grid-column: 1 / -1; }
+    .summary { font-size: 1.05rem; }
+    ol a { padding-block: 9px; }
+    .read { justify-self: start; }
+  }
+</style>
