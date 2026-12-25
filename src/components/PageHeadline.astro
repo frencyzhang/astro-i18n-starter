@@ -1,11 +1,9 @@
 ---
 interface Props { title: string; }
 const { title } = Astro.props;
-const isEn = Astro.currentLocale === "en";
 ---
 
 <header class="page-headline">
-  <span class="eyebrow" aria-hidden="true">{isEn ? "/" : "晓"}</span>
   <h1>{title}</h1>
   <slot />
 </header>
@@ -18,27 +16,12 @@ const isEn = Astro.currentLocale === "en";
     border-bottom: 1px solid var(--color-border);
     text-align: start;
   }
-  .eyebrow {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    margin-bottom: 14px;
-    color: #FFFFFF;
-    background: var(--accent);
-    border-radius: 2px;
-    font-family: var(--font-title);
-    font-size: 11px;
-    font-weight: 700;
-    box-shadow: 0 1px 3px rgba(185, 56, 38, 0.25);
-  }
   h1 {
     color: var(--color-main);
     font-family: var(--font-title);
-    font-size: clamp(2.2rem, 4.2vw, 3.6rem);
+    font-size: clamp(2rem, 4.2vw, 3rem);
     font-weight: 700;
-    letter-spacing: 0.01em;
+    letter-spacing: -.025em;
     line-height: 1.15;
   }
   .page-headline :global(p) {

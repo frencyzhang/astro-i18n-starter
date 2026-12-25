@@ -30,14 +30,14 @@ export const getStaticPaths = () =>
   <Hero locale={locale} />
 
   <!-- Latest Posts -->
-  <section class="mt-12 sm:mt-14">
-    <div class="mb-6 flex items-center justify-between">
+  <section class="mt-8 sm:mt-10">
+    <div class="mb-3 flex items-center justify-between">
       <div class="flex items-center gap-2.5">
-        <span class="sec-seal" aria-hidden="true"></span>
+
         <h2 class="font-title text-[22px] font-bold tracking-normal text-[var(--text-primary)]">
           {t({ en: "Latest Posts", "zh-cn": "最新文章", ja: "最新の投稿", ar: "أحدث المشاركات" })}
         </h2>
-        <span class="font-mono-tabular text-[13.5px] text-[var(--text-muted)]">(Articles)</span>
+
       </div>
       <a
         href={getRelativeLocaleUrl(locale, "/blog")}
@@ -48,9 +48,9 @@ export const getStaticPaths = () =>
       </a>
     </div>
 
-    <div class="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="border-t border-[var(--border)]">
       {
-        posts.map((post, idx) => {
+        posts.map((post) => {
           const [, ...id] = post.id.split("/");
           return (
             <PostCard
@@ -58,9 +58,8 @@ export const getStaticPaths = () =>
               description={post.data.description}
               pubDate={post.data.date.toLocaleDateString(locale)}
               category={post.data.categories?.[0]}
-              cover={post.data.cover}
+              datetime={post.data.date.toISOString()}
               href={getRelativeLocaleUrl(locale, `/blog/${id.join("/")}/`)}
-              eager={idx < 3}
             />
           );
         })
@@ -72,28 +71,28 @@ export const getStaticPaths = () =>
   {books.length > 0 && <BookshelfSection books={books} locale={locale} />}
 
   <!-- Quiet text navigation -->
-  <nav class="ink-nav" aria-label="Site sections">
+  <nav class="section-nav" aria-label="Site sections">
     <a href={getRelativeLocaleUrl(locale, "/categories")}>{t({ en: "Categories", "zh-cn": "全站分类", ja: "カテゴリー", ar: "التصنيفات" })}</a>
     <span aria-hidden="true">·</span>
-    <a href={getRelativeLocaleUrl(locale, "/tags")}>{t({ en: "Tags", "zh-cn": "标签图谱", ja: "タグ", ar: "الوسوم" })}</a>
+    <a href={getRelativeLocaleUrl(locale, "/tags")}>{t({ en: "Tags", "zh-cn": "标签", ja: "タグ", ar: "الوسوم" })}</a>
     <span aria-hidden="true">·</span>
     <a href={getRelativeLocaleUrl(locale, "/about")}>{t({ en: "About Me", "zh-cn": "关于作者", ja: "プロフィール", ar: "حول" })}</a>
   </nav>
 </Layout>
 
 <style>
-  .ink-nav {
+  .section-nav {
     display: flex;
     justify-content: center;
     align-items: center;
     gap: 18px;
     margin-block: 64px 24px;
-    padding-top: 28px;
+    padding-top: 28px; border-top: 1px solid var(--border);
     font-family: var(--font-title);
     font-size: 1.02rem;
-    letter-spacing: 0.12em;
+    letter-spacing: 0;
     color: var(--text-muted);
   }
-  .ink-nav a { color: var(--text-secondary); text-decoration: none; }
-  .ink-nav a:hover { color: var(--accent); }
+  .section-nav a { color: var(--text-secondary); text-decoration: none; }
+  .section-nav a:hover { color: var(--accent); }
 </style>

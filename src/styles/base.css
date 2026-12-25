@@ -1,20 +1,20 @@
-/* Modern Builder Editorial design tokens & Warm Stone system */
+/* Neutral editorial design tokens */
 
 :root {
-	/* New Chinese Scholarly & Paper Design System Tokens (Light Mode - 宣纸米白与朱砂) */
-	--bg-primary: #F8F6F1;
-	--bg-surface: #FFFEFC;
-	--bg-muted: #F0EDE4;
-	--text-primary: #23211E;
-	--text-secondary: #55524C;
-	--text-muted: #8C877D;
-	--accent: #B93826;
-	--accent-hover: #A12D1C;
-	--accent-subtle: rgba(185, 56, 38, 0.08);
-	--accent-gold: #B88B4A;
-	--border: #E5E0D5;
-	--border-strong: #CCC6B8;
-	--dot-color: #E2DDD2;
+	/* Light mode */
+	--bg-primary: #FFFFFF;
+	--bg-surface: #FFFFFF;
+	--bg-muted: #F4F5F7;
+	--text-primary: #20242A;
+	--text-secondary: #4D5561;
+	--text-muted: #657080;
+	--accent: #275EAD;
+	--accent-hover: #17488A;
+	--accent-subtle: rgba(39, 94, 173, 0.08);
+	--accent-gold: #657080;
+	--border: #E3E6EA;
+	--border-strong: #BFC6CE;
+	--dot-color: #E3E6EA;
 
 	/* Aliases for backwards compatibility with existing components */
 	--color-theme: var(--accent);
@@ -29,7 +29,7 @@
 	--color-border: var(--border);
 	--color-border-strong: var(--border-strong);
 	--color-code: var(--bg-muted);
-	--color-caution: #B93826;
+	--color-caution: #275EAD;
 	--shadow-focus: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 
 	--sp-xl: clamp(48px, 5.5vw, 64px);
@@ -37,8 +37,8 @@
 	--sp-m: clamp(20px, 2.5vw, 28px);
 	--sp-s: clamp(12px, 1.5vw, 16px);
 	--sp-xs: 8px;
-	--container: 1160px;
-	--container-wide: 1160px;
+	--container: 920px;
+	--container-wide: 1000px;
 	--container-article: 1080px;
 	--reading: 740px;
 	--page-gutter: clamp(16px, 3vw, 32px);
@@ -46,10 +46,10 @@
 	--radius: 6px;
 	--radius-small: 4px;
 
-	--font-title: "LXGW WenKai", "霞鹜文楷", "Kaiti SC", "STKaiti", "KaiTi", serif;
-	--font-sans: "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-	--font-serif: "Newsreader", "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", serif;
-	--font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, monospace;
+	--font-title: var(--font-sans);
+	--font-sans: system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+	--font-serif: var(--font-sans);
+	--font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
 	--font-interface: var(--font-sans);
 	--font-body: var(--font-sans);
 	--english-font: var(--font-sans);
@@ -68,19 +68,19 @@
 
 :root[data-theme="dark"],
 html.dark {
-	--bg-primary: #181816;
-	--bg-surface: #20201D;
-	--bg-muted: #282824;
-	--text-primary: #E8E5DD;
-	--text-secondary: #A8A49B;
-	--text-muted: #737068;
-	--accent: #D85842;
-	--accent-hover: #E6735E;
-	--accent-subtle: rgba(216, 88, 66, 0.15);
-	--accent-gold: #D4A86A;
-	--border: #2F2E2A;
-	--border-strong: #42403B;
-	--dot-color: #242320;
+	--bg-primary: #14171B;
+	--bg-surface: #1C2026;
+	--bg-muted: #252A31;
+	--text-primary: #E9EDF2;
+	--text-secondary: #B4BFCD;
+	--text-muted: #99A5B5;
+	--accent: #8AB8FF;
+	--accent-hover: #B1D0FF;
+	--accent-subtle: rgba(138, 184, 255, 0.12);
+	--accent-gold: #99A5B5;
+	--border: #313943;
+	--border-strong: #485362;
+	--dot-color: #313943;
 
 	--color-theme: var(--accent);
 	--color-theme-hover: var(--accent-hover);
@@ -94,25 +94,25 @@ html.dark {
 	--color-border: var(--border);
 	--color-border-strong: var(--border-strong);
 	--color-code: var(--bg-muted);
-	--color-caution: #D85842;
+	--color-caution: #8AB8FF;
 	color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
 	:root:not([data-theme="light"]):not(.light) {
-		--bg-primary: #181816;
-		--bg-surface: #20201D;
-		--bg-muted: #282824;
-		--text-primary: #E8E5DD;
-		--text-secondary: #A8A49B;
-		--text-muted: #737068;
-		--accent: #D85842;
-		--accent-hover: #E6735E;
-		--accent-subtle: rgba(216, 88, 66, 0.15);
-		--accent-gold: #D4A86A;
-		--border: #2F2E2A;
-		--border-strong: #42403B;
-		--dot-color: #242320;
+		--bg-primary: #14171B;
+		--bg-surface: #1C2026;
+		--bg-muted: #252A31;
+		--text-primary: #E9EDF2;
+		--text-secondary: #B4BFCD;
+		--text-muted: #99A5B5;
+		--accent: #8AB8FF;
+		--accent-hover: #B1D0FF;
+		--accent-subtle: rgba(138, 184, 255, 0.12);
+		--accent-gold: #99A5B5;
+		--border: #313943;
+		--border-strong: #485362;
+		--dot-color: #313943;
 
 		--color-theme: var(--accent);
 		--color-theme-hover: var(--accent-hover);
@@ -126,7 +126,7 @@ html.dark {
 		--color-border: var(--border);
 		--color-border-strong: var(--border-strong);
 		--color-code: var(--bg-muted);
-		--color-caution: #D85842;
+		--color-caution: #8AB8FF;
 		color-scheme: dark;
 	}
 }
@@ -143,22 +143,6 @@ body {
 	position: relative;
 	background-color: var(--bg-primary);
 	color: var(--text-primary);
-}
-
-/* 宣纸肌理与轻量微粒底色 (纯 CSS + 内联 SVG 噪点，0 外部图片请求) */
-body::before {
-	content: "";
-	position: fixed;
-	inset: 0;
-	z-index: -1;
-	pointer-events: none;
-	background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.035'/%3E%3C/svg%3E");
-	opacity: 0.75;
-}
-
-:root[data-theme="dark"] body::before,
-html.dark body::before {
-	opacity: 0.025;
 }
 
 .bg-dot-grid {

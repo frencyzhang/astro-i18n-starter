@@ -31,7 +31,6 @@ const menuLabel = t({ en: "Open navigation", "zh-cn": "打开导航", ja: "ナ�
   <div class="header-inner">
     <!-- Brand -->
     <a class="brand" href={getRelativeLocaleUrl(locale, "/")} aria-label={t(SITE_TITLE)}>
-      <span class="brand-seal" aria-hidden="true">{isEn ? "XF" : "晓风"}</span>
       <span class="brand-name">{t(SITE_TITLE)}</span>
     </a>
 
@@ -113,7 +112,7 @@ const menuLabel = t({ en: "Open navigation", "zh-cn": "打开导航", ja: "ナ�
   }
 
   .header-inner {
-    max-width: var(--container-wide, 1160px);
+    max-width: calc(var(--container-wide) + var(--page-gutter) * 2);
     margin-inline: auto;
     padding-inline: var(--page-gutter);
     display: flex;
@@ -129,30 +128,6 @@ const menuLabel = t({ en: "Open navigation", "zh-cn": "打开导航", ja: "ナ�
     gap: 8px;
     text-decoration: none;
     color: var(--text-primary);
-  }
-
-  .brand-seal {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 2px;
-    background: var(--accent);
-    color: #FFFFFF;
-    font-family: var(--font-title);
-    font-size: 11.5px;
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: -0.05em;
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 2px 4px rgba(185, 56, 38, 0.2);
-    user-select: none;
-    transition: transform 0.2s ease;
-    flex-shrink: 0;
-  }
-
-  .brand:hover .brand-seal {
-    transform: rotate(-3deg) scale(1.05);
   }
 
   .brand-name {
@@ -173,7 +148,7 @@ const menuLabel = t({ en: "Open navigation", "zh-cn": "打开导航", ja: "ナ�
     position: relative;
     display: inline-flex;
     align-items: center;
-    padding: 6px 14px;
+    padding: 6px 9px;
     font-size: 0.96875rem; /* 15.5px */
     font-weight: 500;
     color: var(--text-secondary);
@@ -190,7 +165,7 @@ const menuLabel = t({ en: "Open navigation", "zh-cn": "打开导航", ja: "ナ�
   .desktop-nav a.active {
     color: var(--text-primary);
     font-weight: 600;
-    background: var(--bg-muted);
+    background: transparent;
   }
 
   .desktop-nav a.active::after {
@@ -247,7 +222,7 @@ const menuLabel = t({ en: "Open navigation", "zh-cn": "打开导航", ja: "ナ�
     display: none;
   }
 
-  @media (max-width: 860px) {
+  @media (max-width: 940px) {
     .desktop-nav {
       display: none;
     }

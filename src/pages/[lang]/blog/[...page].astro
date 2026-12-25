@@ -6,7 +6,6 @@ import { getCollection } from "astro:content";
 import PageHeadline from "@/components/PageHeadline.astro";
 import Pagination from "@/components/Pagination.astro";
 import type { GetStaticPaths } from "astro";
-import { getTraditionalDateLabel } from "@/utils/lunar";
 
 export const getStaticPaths = (async ({ paginate }) => {
   const allPosts = await getCollection("blog");
@@ -57,7 +56,7 @@ const description = t({
         const [, ...id] = post.id.split("/");
         return (
           <li>
-            <a href={`/${locale}/blog/${id.join("/")}/`} class="blog-row group">
+            <a href={`/${locale}/blog/${id.join("/")}/`} class:list={["blog-row group", !post.data.cover && "no-cover"]}>
               {post.data.cover && (
                 <div class="blog-cover">
                   <Image
@@ -74,7 +73,7 @@ const description = t({
               <div class="blog-copy">
                 <div class="meta-line">
                   <time datetime={post.data.date.toISOString()}>
-                    {getTraditionalDateLabel(post.data.date, locale === "en")}
+                    {new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(post.data.date)}
                   </time>
                   {post.data.categories?.[0] && (
                     <span class="category-pill">#{post.data.categories[0]}</span>
@@ -117,12 +116,14 @@ const description = t({
 
   .blog-row {
     display: grid;
-    grid-template-columns: minmax(220px, 32%) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
     gap: clamp(20px, 3vw, 36px);
     padding-block: clamp(22px, 3vw, 32px);
     color: inherit;
     text-decoration: none;
   }
+
+  .blog-row.no-cover { grid-template-columns: 1fr; }
 
   .blog-row:hover h2 {
     color: var(--accent);
@@ -145,6 +146,7 @@ const description = t({
     display: flex;
     align-items: center;
     gap: 10px;
+    flex-wrap: wrap;
     font-family: var(--font-mono);
     font-size: 0.82rem;
     color: var(--text-muted);
@@ -162,7 +164,7 @@ const description = t({
 
   .blog-copy h2 {
     margin-top: 8px;
-    font-family: var(--font-serif);
+    font-family: var(--font-sans);
     font-size: clamp(1.2rem, 2vw, 1.55rem);
     font-weight: 700;
     color: var(--text-primary);
@@ -184,9 +186,10 @@ const description = t({
   @media (max-width: 640px) {
     .blog-row {
       grid-template-columns: 1fr;
-      gap: 16px;
+      gap: 12px;
       padding-block: 20px;
     }
+    .blog-cover { max-width: 180px; }
     .blog-copy h2 {
       font-size: 1.25rem;
     }

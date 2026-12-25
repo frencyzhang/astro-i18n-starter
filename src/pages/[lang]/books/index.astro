@@ -40,7 +40,7 @@ const openLabel = t({ en: "Open notes", "zh-cn": "翻开笔记" });
 <Layout {title} {description}>
   <div class="reading-room" data-open-label={openLabel}>
     <header class="shelf-header l-content">
-      <h1><span class="seal" aria-hidden="true">{locale === "en" ? "XF" : "晓"}</span>{title}</h1>
+      <h1>{title}</h1>
       {books.length > 0 && (
         <>
           <nav class="topics" aria-label={t({ en: "Jump to a topic", "zh-cn": "按主题跳转" })}>
@@ -116,7 +116,7 @@ const openLabel = t({ en: "Open notes", "zh-cn": "翻开笔记" });
           ))}
         </div>
       </>
-    ) : <p class="l-content">{t({ en: "More volumes on the way…", "zh-cn": "案头留白，且待新卷" })}</p>}
+    ) : <p class="l-content">{t({ en: "More volumes on the way…", "zh-cn": "更多读书笔记即将更新" })}</p>}
   </div>
 </Layout>
 
@@ -153,19 +153,6 @@ const openLabel = t({ en: "Open notes", "zh-cn": "翻开笔记" });
     letter-spacing: .04em;
   }
   :lang(en) h1 { font-family: var(--font-serif); letter-spacing: -.025em; }
-  .seal {
-    display: grid;
-    place-items: center;
-    width: 28px;
-    height: 29px;
-    font: 700 17px/1 var(--font-title);
-    color: #fff7e6;
-    background: var(--accent);
-    box-shadow: inset 0 0 0 2px var(--accent), inset 0 0 0 3px #f7e9d8;
-    border-radius: 4px 3px 4px 2px;
-    transform: rotate(-4deg);
-  }
-  :lang(en) .seal { font-size: .75rem; }
   .topics {
     display: flex;
     justify-self: center;
@@ -372,10 +359,8 @@ const openLabel = t({ en: "Open notes", "zh-cn": "翻开笔记" });
     :lang(en) .topics button { font-size: clamp(.73rem, 3.4vw, .9rem); padding-inline: min(2vw, 12px); }
     .folio, .back { font-size: .8rem; }
     h1 { gap: 9px; font-size: 1.45rem; }
-    .seal { height: 25px; width: 24px; font-size: 15px; }
   }
   @media (max-width: 370px) {
-    .reading:lang(en) .seal { display: none; }
     .reading:lang(en) h1 { font-size: 1.25rem; }
     .back { gap: 4px; white-space: nowrap; }
   }

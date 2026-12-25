@@ -1,85 +1,29 @@
 @import "reset";
 @import "base";
 @import "layout";
-@import "guofeng";
 
 @tailwind components;
 @tailwind utilities;
 
-/* 中英双语差异化正文行高、字距与 Heti 标点排版 */
-html[lang^="zh"] .prose-custom,
-html[lang^="zh"] .article-shell {
-	font-family: var(--font-serif);
-	font-size: 1.09375rem; /* 17.5px 黄金阅读字号 */
-	line-height: 1.82;
-	letter-spacing: 0.015em;
-	text-align: justify;
-	text-justify: inter-ideograph;
+/* Reading typography: neutral and consistent across locales. */
+.prose-custom, .article-shell {
+  font-family: var(--font-sans);
+  line-height: 1.8;
+  font-size: 1.0625rem;
+  overflow-wrap: break-word;
 }
-
-html[lang^="zh"] .prose-custom h1,
-html[lang^="zh"] .prose-custom h2,
-html[lang^="zh"] .prose-custom h3,
-html[lang^="zh"] .prose-custom h4,
-html[lang^="zh"] .article-shell h1,
-html[lang^="zh"] .article-shell h2,
-html[lang^="zh"] .article-shell h3,
-html[lang^="zh"] .article-shell h4 {
-	font-family: var(--font-title);
-	letter-spacing: 0.01em;
+html[lang^="zh"] .prose-custom, html[lang^="zh"] .article-shell {
+  line-height: 1.9;
+  text-align: start;
 }
-
-html[lang^="zh"] .prose-custom blockquote,
-html[lang^="zh"] .article-shell blockquote {
-	font-family: var(--font-title);
-	font-style: normal;
-	letter-spacing: 0.015em;
+.status-badge {
+  background: var(--bg-muted);
+  color: var(--text-secondary);
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: .75rem;
+  font-weight: 550;
 }
-
-html[lang^="en"] .prose-custom,
-html[lang^="en"] .article-shell {
-	font-family: var(--font-serif);
-	font-size: 1.0625rem;
-	line-height: 1.7;
-	letter-spacing: -0.003em;
-}
-
-html[lang^="en"] .prose-custom blockquote,
-html[lang^="en"] .article-shell blockquote {
-	font-family: var(--font-serif);
-	font-style: italic;
-}
-
-/* 中文标点避头尾与连字符微调 */
-html[lang^="zh"] p,
-html[lang^="zh"] li {
-	word-break: break-word;
-	overflow-wrap: break-word;
-}
-
-/* 印章样式专用类 */
-.seal-stamp {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	padding: 2px 6px;
-	border: 1px solid var(--accent);
-	background: var(--accent-subtle);
-	color: var(--accent);
-	font-family: var(--font-title);
-	font-size: 0.82rem;
-	line-height: 1.2;
-	border-radius: 2px;
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent);
-	user-select: none;
-}
-
-.seal-stamp.seal-solid {
-	background: var(--accent);
-	color: #FFFFFF;
-	font-weight: 600;
-}
-
 /* 等宽数字对齐（日期、阅读时长、评分） */
 .font-mono-tabular,
 time,
@@ -213,7 +157,6 @@ html.dark .article-shell img {
 	padding: 1.1em 1.25em;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-small);
-	background: var(--bg-muted) !important;
 	font-family: var(--font-mono);
 	font-size: 0.88rem;
 	line-height: 1.65;

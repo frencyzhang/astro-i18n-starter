@@ -4,7 +4,6 @@ import { Image } from "astro:assets";
 import AvatarImage from "@/assets/about-avatar.png";
 import { type Lang } from "@/i18n";
 import { getRelativeLocaleUrl } from "astro:i18n";
-import { getTraditionalDateLabel } from "@/utils/lunar";
 import { GITHUB_ACCOUNT, GITHUB_URL } from "@/consts";
 
 interface Props {
@@ -32,18 +31,18 @@ const {
 const locale = Astro.currentLocale as Lang;
 const isEn = locale === "en";
 
-const traditionalDate = getTraditionalDateLabel(pubDate, isEn);
+const dateLabel = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(pubDate);
 
 const filteredHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
 import Comments from "@/components/Comments.astro";
 ---
 
 <Base {title} {description} isArticle={true}>
-  <div class="mx-auto max-w-[1120px] py-4 sm:py-6">
+  <div class="mx-auto max-w-[740px] py-4 sm:py-6 xl:max-w-[1080px]">
     <div class="grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,740px)_250px]">
       
       <!-- Left main reading column (740px golden reading width) -->
-      <main class="min-w-0">
+      <div class="min-w-0">
         <!-- 1. Top Meta Row -->
         <div class="mb-3.5 flex flex-wrap items-center gap-2.5 font-mono-tabular text-[13.5px] text-[var(--text-muted)]">
           <a href={getRelativeLocaleUrl(locale, "/blog")} class="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors">
@@ -52,7 +51,7 @@ import Comments from "@/components/Comments.astro";
           </a>
           <span class="text-[var(--border-strong)]">/</span>
           <time datetime={pubDate.toISOString()} class="flex items-center gap-1.5">
-            <span>{traditionalDate}</span>
+            <span>{dateLabel}</span>
           </time>
           {category && (
             <>
@@ -73,14 +72,14 @@ import Comments from "@/components/Comments.astro";
         <!-- 2. H1 Title -->
         <h1 class:list={[
           "mb-6 text-[27px] sm:text-[34px] font-bold leading-[1.38] text-[var(--text-primary)]",
-          isEn ? "font-serif tracking-tight" : "font-title tracking-wide"
+          "font-sans tracking-tight"
         ]}>
           {title}
         </h1>
 
         <!-- 3. Abstract Callout Box -->
         {description && (
-          <blockquote class="mb-8 rounded-r-md border-l-[3px] border-[var(--accent)] bg-[var(--bg-muted)] px-5 py-4 text-[15.5px] leading-[1.78] text-[var(--text-secondary)] shadow-sm">
+          <blockquote class="mb-8 rounded-r-md border-l-[3px] border-[var(--accent)] bg-[var(--bg-muted)] px-5 py-4 text-[15.5px] leading-[1.78] text-[var(--text-secondary)]">
             {description}
           </blockquote>
         )}
@@ -109,7 +108,7 @@ import Comments from "@/components/Comments.astro";
 
         <!-- 4. 16:9 Cover Image -->
         {cover && (
-          <figure class="my-8 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-muted)]">
+          <figure class="my-8 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]">
             <Image
               src={cover}
               alt={title}
@@ -145,7 +144,7 @@ import Comments from "@/components/Comments.astro";
         <Comments lang={locale} />
 
         <!-- Author Signature Card -->
-        <div class="mt-12 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg-surface)] p-6 shadow-sm">
+        <div class="mt-12 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg-surface)] p-6">
           <div class="flex items-center gap-4">
             <Image
               src={AvatarImage}
@@ -155,12 +154,11 @@ import Comments from "@/components/Comments.astro";
               class="h-14 w-14 rounded-full border border-[var(--border)] object-cover flex-shrink-0"
             />
             <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2">
-                <h3 class="text-base font-bold text-[var(--text-primary)]">Frency</h3>
-                {!isEn && <span class="seal-stamp text-[11px]">晓风</span>}
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-base font-bold text-[var(--text-primary)]">{isEn ? "Frency" : "晓风"}</h3>
                 <span class="text-xs font-mono-tabular text-[var(--text-muted)]">· @{GITHUB_ACCOUNT}</span>
               </div>
-              <p class="mt-1 text-sm text-[var(--text-secondary)] line-clamp-2">
+              <p class="mt-1 text-sm text-[var(--text-secondary)]">
                 {isEn
                   ? "Backend engineer, building indie SaaS tools and digital gardens in public."
                   : "后端工程师，独立开发者。在这里记录技术探索、出海心得与生活切片。"}
@@ -181,7 +179,7 @@ import Comments from "@/components/Comments.astro";
           </div>
         </div>
 
-      </main>
+      </div>
 
       <!-- Right Sticky TOC Column (>= 1280px) -->
       <aside class="hidden xl:block">
@@ -219,7 +217,7 @@ import Comments from "@/components/Comments.astro";
     const isDark = document.documentElement.dataset.theme === 'dark' || document.documentElement.classList.contains('dark');
     mediumZoom('.prose-custom img, .article-shell img', {
       margin: 24,
-      background: isDark ? 'rgba(20, 20, 19, 0.94)' : 'rgba(250, 248, 245, 0.94)',
+      background: isDark ? 'rgba(20, 20, 19, 0.94)' : 'rgba(255, 255, 255, 0.94)',
     });
   };
   initZoom();
