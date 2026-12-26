@@ -65,7 +65,8 @@ export const getStaticPaths = () =>
     a { display: block; }
     img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border: 1px solid var(--border); }
     time { display: block; margin-block: 24px; color: var(--accent); font: .875rem/1.7 var(--font-mono); }
-    h2 { border-top: 1px solid var(--border); padding-top: 24px; font-size: clamp(1.625rem, 2.4vw, 2.125rem); font-weight: 600; }
+    h2 { border-top: 1px solid var(--border); padding-top: 32px; font-size: clamp(1.625rem, 2.6vw, 2.125rem); line-height: 1.25; }
+    h2:lang(zh) { letter-spacing: .01em; }
     h2::after { content: " ↗"; font-size: .7em; color: var(--text-muted); }
     p { font-size: clamp(1.0625rem, 1.4vw, 1.125rem); line-height: 1.85; }
     a:hover h2 { color: var(--accent); }

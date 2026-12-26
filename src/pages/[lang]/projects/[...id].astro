@@ -35,7 +35,7 @@ const description = project.data.description;
     }
 
     <header>
-        <h1>{title}</h1>
+        <h1 class="page-title">{title}</h1>
         <p>{project.data.description}</p>
         <time datetime={project.data.date.toISOString()}>
             {project.data.date.toLocaleDateString(lang)}
@@ -51,13 +51,6 @@ const description = project.data.description;
         text-align: start;
         border-block-end: 1px solid var(--color-border);
         padding-block-end: 32px;
-        h1 {
-            color: var(--color-main);
-            font-size: clamp(2.1rem, 4.5vw, 3.6rem);
-            font-weight: 800;
-            letter-spacing: -0.05em;
-            line-height: 1.08;
-        }
         p { color: var(--color-muted); font-size: 1.05rem; }
         time { display: block; margin-top: 16px; color: var(--color-faint); font-family: var(--font-mono); font-size: 0.75rem; }
     }
@@ -70,7 +63,6 @@ const description = project.data.description;
     }
     @media (max-width: 640px) {
         header { margin-top: 22px; padding-block-end: 26px; }
-        header h1 { font-size: clamp(1.85rem, 9vw, 2.35rem); line-height: 1.12; }
         .cover { max-height: none; border-radius: var(--radius-small); }
     }
 </style>

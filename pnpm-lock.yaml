@@ -23,6 +23,12 @@ importers:
       '@astrojs/sitemap':
         specifier: ^3.6.0
         version: 3.6.0
+      '@fontsource-variable/noto-sans-sc':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/noto-serif-sc':
+        specifier: ^6.0.0
+        version: 6.0.0
       astro:
         specifier: ^5.15.9
         version: 5.16.6(@types/node@25.0.3)(jiti@1.21.7)(rollup@4.53.5)(typescript@5.9.3)(yaml@2.8.2)
@@ -513,6 +519,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/noto-sans-sc@6.0.0':
+    resolution: {integrity: sha512-7ukq47X81+lp2uwxGYx6dETci1sVB0NifOSPudREu93I00wl4BWDehfxy9s3PKLniLbu/xQefFqWTbbMC8mZrg==}
+
+  '@fontsource-variable/noto-serif-sc@6.0.0':
+    resolution: {integrity: sha512-ETxETM+Xou14fzeartXyQHnrS01t0NimzlacqS2puZuVp7Oav4kK8Xfs0FJ34cYl3kYlTc862S8u04BD4ClyYw==}
 
   '@img/colour@1.0.0':
     resolution: {integrity: sha512-A5P/LfWGFSl6nsckYtjw9da+19jB8hkJ6ACTGcDfEJ0aE+l2n2El7dsVM7UVHZQ9s2lmYMWlrS21YLy2IR1LUw==}
@@ -3110,6 +3122,10 @@ snapshots:
 
   '@esbuild/win32-x64@0.25.4':
     optional: true
+
+  '@fontsource-variable/noto-sans-sc@6.0.0': {}
+
+  '@fontsource-variable/noto-serif-sc@6.0.0': {}
 
   '@img/colour@1.0.0': {}
 

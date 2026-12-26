@@ -28,7 +28,7 @@ const description = doc.data.description;
     }
 
     <header>
-        <h1>{title}</h1>
+        <h1 class="page-title">{title}</h1>
         <time datetime={doc.data.date.toISOString()}>
             {doc.data.date.toLocaleDateString(lang)}
         </time>
@@ -42,10 +42,6 @@ const description = doc.data.description;
         text-align: center;
         border-block-end: 1px solid var(--color-theme);
         padding-block-end: var(--sp-m);
-        h1 {
-            color: var(--color-theme);
-            font-size: clamp(1.8rem, 4vw, 2.8rem);
-        }
     }
     .cover {
         border-radius: 16px;
@@ -53,7 +49,6 @@ const description = doc.data.description;
     }
     @media (max-width: 640px) {
         header { padding-block-end: 24px; text-align: start; }
-        header h1 { font-size: 1.8rem; }
         .cover { border-radius: var(--radius-small); }
     }
 </style>

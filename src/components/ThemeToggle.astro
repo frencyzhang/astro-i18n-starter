@@ -35,7 +35,7 @@ const label = t({ en: "Toggle color theme", "zh-cn": "切换颜色主题" });
     border-radius: 50%;
   }
   .theme-toggle:hover { background: var(--accent); }
-  @media (min-width: 721px) {
+  @media (min-width: 641px) {
     .theme-toggle {
       position: fixed;
       z-index: 40;
@@ -43,7 +43,7 @@ const label = t({ en: "Toggle color theme", "zh-cn": "切换颜色主题" });
       left: min(24px, 3.8vw - 20px);
     }
   }
-  @media (max-width: 720px) {
+  @media (max-width: 640px) {
     .theme-toggle { background: transparent; color: var(--text-primary); }
     .theme-toggle:hover { color: var(--bg-primary); }
   }

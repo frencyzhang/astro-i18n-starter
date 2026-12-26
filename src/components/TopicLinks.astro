@@ -27,11 +27,11 @@ const topics = [...counts].sort((a, b) => b[1] - a[1]);
   .topics-list { display: flex; flex-wrap: wrap; gap: 12px; }
   a {
     display: block;
-    font-size: .9375rem;
+    font-size: .875rem;
     line-height: 1.5;
-    padding: 8px 14px;
+    letter-spacing: .04em;
+    padding: 8px 16px;
     border: 1px solid var(--border);
-    background: color-mix(in srgb, var(--bg-surface) 70%, transparent);
   }
   a:is(:hover, :focus-visible) { color: var(--accent); border-color: currentColor; }
   span { margin-inline-start: 6px; font: .75rem/1.5 var(--font-mono); color: var(--text-muted); }

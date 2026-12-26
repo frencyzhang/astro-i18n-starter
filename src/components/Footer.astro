@@ -37,13 +37,11 @@ const links = [
 </footer>
 
 <style>
-  .site-footer { padding-block: clamp(80px, 12vw, 160px) 48px; }
+  .site-footer { padding-block: clamp(96px, 12vw, 160px) 48px; }
   .section-title {
     margin: 0;
-    max-width: 11.6em;
-    text-wrap: balance;
+    max-width: 18ch;
   }
-  .section-title:lang(zh) { max-width: none; }
   .site-nav {
     border-top: 1px solid var(--text-primary);
     margin-top: 56px;
@@ -57,13 +55,15 @@ const links = [
     gap: 12px;
     margin-top: 48px;
     font: 400 .75rem/1.7 var(--font-mono);
-    letter-spacing: .12em;
+    letter-spacing: .16em;
     text-transform: uppercase;
     color: var(--text-muted);
   }
+  .credits:lang(zh) { letter-spacing: .12em; }
   .credits a:hover { color: var(--accent); }
   @media (max-width: 640px) {
-    .site-nav { gap: 0 20px; margin-top: 36px; padding-top: 20px; }
-    .credits { margin-top: 32px; }
+    .site-nav { gap: 0 24px; }
+    .site-nav a { justify-content: center; min-width: 44px; }
+    .credits a { display: inline-flex; align-items: center; min-height: 44px; }
   }
 </style>

@@ -7,11 +7,11 @@
 
 .l-main {
 	min-height: 52vh;
-	padding-block: 24px clamp(48px, 6vw, 72px);
+	padding-block: 24px 48px;
 }
 
 .l-main.is-home {
-	padding-top: 0;
+	padding-block: 0 clamp(48px, 6vw, 72px);
 }
 
 .home-link,
@@ -22,10 +22,14 @@
 }
 
 .home-link {
-	display: block;
+	display: flex;
+	align-items: center;
 	width: fit-content;
-	margin-bottom: clamp(36px, 5vw, 64px);
+	min-height: 26px;
+	margin-bottom: 48px;
+	line-height: 1.7;
 }
+.home-link:lang(zh) { letter-spacing: .12em; }
 
 .home-link:hover,
 .site-nav a:is(:hover, [aria-current]) {
@@ -38,33 +42,33 @@
 	flex-wrap: wrap;
 }
 
-.page-title,
 .is-home .section-title,
 .site-footer .section-title {
-	font: 500 clamp(2.75rem, 6vw, 5.5rem)/1 var(--font-title);
-	letter-spacing: -.045em;
+	font: 700 clamp(2.5rem, 5.4vw, 5rem)/1.1 var(--font-title);
+	letter-spacing: -.015em;
 	color: var(--text-primary);
 	overflow-wrap: anywhere;
 }
 
 .page-title {
-	font-size: clamp(2.25rem, 5vw, 4.5rem);
-	line-height: 1.1;
+	font: 700 clamp(2.5rem, 5.4vw, 4.25rem)/1.15 var(--font-title);
+	letter-spacing: -.015em;
+	overflow-wrap: anywhere;
 }
 
-:lang(zh):is(.page-title, .section-title) {
-	font-weight: 600;
-	letter-spacing: -.02em;
-	line-height: 1.15;
+.page-title:lang(zh) { letter-spacing: .01em; }
+
+:is(.is-home, .site-footer) .section-title:lang(zh) {
+	letter-spacing: .01em;
+	line-height: 1.2;
 }
 
 .is-home .section-title small {
 	display: inline-block;
-	margin-inline-start: .18em;
-	vertical-align: .42em;
-	font-size: .5em;
-	font-weight: 400;
-	letter-spacing: normal;
+	margin-inline-start: .6em;
+	vertical-align: .9em;
+	font: 400 .875rem/1.2 var(--font-mono);
+	letter-spacing: .1em;
 	color: var(--text-muted);
 }
 
@@ -75,9 +79,7 @@
 		min-height: 44px;
 	}
 
-	.l-main:not(.is-home) {
-		padding-top: 16px;
-	}
+	.home-link { min-height: 44px; }
 }
 
 .post-list {
@@ -86,7 +88,7 @@
 }
 
 .is-home :is(#writing, #reading) {
-	scroll-margin-top: 1.5rem;
+	scroll-margin-top: max(0px, clamp(80px, 10vw, 144px) - var(--header-offset));
 }
 
 .archive-tools {

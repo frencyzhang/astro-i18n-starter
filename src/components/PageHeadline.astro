@@ -9,12 +9,16 @@ const { title } = Astro.props;
 </header>
 
 <style>
-  .page-headline { margin-block-end: clamp(24px, 3vw, 36px); }
+  .page-headline { padding-top: 24px; margin-block-end: 32px; }
   .page-headline :global(p) {
     max-width: var(--reading);
-    margin-top: 28px;
+    margin-top: 32px;
     color: var(--text-primary);
-    font-size: clamp(1.0625rem, 1.4vw, 1.125rem);
-    line-height: 1.85;
+    font-size: 1.125rem;
+    line-height: 1.75;
+  }
+  .page-headline:lang(zh) :global(p) { line-height: 1.9; letter-spacing: .02em; }
+  @media (max-width: 640px) {
+    .page-headline :global(p) { font-size: 1.0625rem; }
   }
 </style>

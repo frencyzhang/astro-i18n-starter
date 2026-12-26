@@ -25,25 +25,40 @@ const dateLabel = locale === "zh-cn" ? iso.replaceAll("-", "/")
       {categories?.[0] && <span>{categories[0]}</span>}
     </div>
     <div class="copy">
-      <Heading class="title">{title} <span aria-hidden="true">↗</span></Heading>
+      <Heading class="title">{title}{" "}<span aria-hidden="true">↗</span></Heading>
       <p>{description}</p>
       {showTags && tags?.[0] && <p class="tags">{tags.slice(0, 2).map(tag => `#${tag}`).join(" · ")}</p>}
     </div>
     {cover && (
-      <Image src={cover} alt="" width={720} height={405} loading={eager ? "eager" : "lazy"} />
+      <figure>
+        <Image src={cover} alt="" width={720} height={405} loading={eager ? "eager" : "lazy"} />
+      </figure>
     )}
   </a>
 </li>
 
 <style>
   .post-row {
+    position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr) minmax(0, 1.5fr);
-    gap: 32px 48px;
+    grid-template-columns: minmax(140px, 1fr) minmax(0, 2.4fr) minmax(200px, 1.5fr);
+    gap: 32px 56px;
     align-items: start;
-    padding-block: 36px;
-    border-bottom: 1px solid var(--text-primary);
+    padding-block: 44px;
+    border-bottom: 1px solid var(--border);
   }
+  li:last-child .post-row { border-color: var(--text-primary); }
+  .post-row::before {
+    content: "";
+    position: absolute;
+    inset: -1px 0 auto;
+    height: 1px;
+    background: var(--accent);
+    transform-origin: left;
+    transform: scaleX(0);
+    transition: transform .6s cubic-bezier(.16, 1, .3, 1);
+  }
+  .post-row:is(:hover, :focus-visible)::before { transform: scaleX(1); }
   .meta, .tags {
     font: 400 .75rem/1.7 var(--font-mono);
     letter-spacing: .16em;
@@ -54,16 +69,14 @@ const dateLabel = locale === "zh-cn" ? iso.replaceAll("-", "/")
   .meta span { color: var(--accent); }
   .copy:last-child { grid-column: 2 / -1; max-width: var(--reading); }
   .title {
-    font-size: clamp(1.375rem, 2vw, 1.75rem);
-    line-height: 1.3;
-    font-weight: 550;
-    letter-spacing: -.02em;
+    font: 700 clamp(1.375rem, 2vw, 1.75rem)/1.4 var(--font-title);
+    letter-spacing: -.01em;
+    text-wrap: wrap;
     transition: color .2s;
   }
-  .title:lang(zh) { font-weight: 600; line-height: 1.45; letter-spacing: normal; }
+  .title:lang(zh) { line-height: 1.5; letter-spacing: .01em; }
   .title span {
     display: inline-block;
-    margin-inline-start: .3em;
     font-size: .7em;
     color: var(--text-muted);
     transition: transform .25s, color .2s;
@@ -74,22 +87,27 @@ const dateLabel = locale === "zh-cn" ? iso.replaceAll("-", "/")
     line-height: 1.65;
   }
   p:lang(zh) { line-height: 1.9; letter-spacing: .02em; }
+  figure {
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--bg-surface);
+  }
   img {
+    display: block;
     width: 100%;
     aspect-ratio: 16 / 9;
     object-fit: cover;
-    border: 1px solid var(--border);
-    filter: saturate(.85);
-    transition: filter .3s;
+    filter: saturate(.7) contrast(.98);
+    transition: filter .5s, transform .9s cubic-bezier(.16, 1, .3, 1);
   }
   .post-row:is(:hover, :focus-visible) .title,
   .post-row:is(:hover, :focus-visible) .title span { color: var(--accent); }
   .post-row:is(:hover, :focus-visible) .title span { transform: translate(3px, -3px); }
-  .post-row:is(:hover, :focus-visible) img { filter: none; }
-  @media (max-width: 900px) {
+  .post-row:is(:hover, :focus-visible) img { filter: none; transform: scale(1.04); }
+  @media (max-width: 960px) {
     .post-row { grid-template-columns: minmax(0, 1fr); gap: 16px; padding-block: 28px; }
     .meta { flex-direction: row; flex-wrap: wrap; gap: 4px 16px; }
     .copy:last-child { grid-column: auto; }
-    img { max-width: 420px; }
+    figure { max-width: 420px; }
   }
 </style>
