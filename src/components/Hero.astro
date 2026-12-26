@@ -1,111 +1,235 @@
 ---
 import { Image } from "astro:assets";
+import type { CollectionEntry } from "astro:content";
 import { getRelativeLocaleUrl } from "astro:i18n";
 import AvatarImage from "@/assets/about-avatar.png";
 import { useTranslations, type Lang } from "@/i18n";
 import { GITHUB_URL } from "@/consts";
 
-interface Props { locale: Lang; }
-const { locale } = Astro.props;
+interface Props {
+  locale: Lang;
+  posts: CollectionEntry<"blog">[];
+}
+const { locale, posts } = Astro.props;
 const t = useTranslations(locale);
 const about = getRelativeLocaleUrl(locale, "/about/");
+const greeting = t({ en: "Hi, I'm", "zh-cn": "你好，" });
+const name = t({ en: "Frency", "zh-cn": "晓风。" });
+const headlines = posts.slice(0, 8).map(({ data: { title, date } }) => ({
+  title,
+  date: locale === "zh-cn"
+    ? date.toISOString().slice(0, 10).replaceAll("-", "/")
+    : date.toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" }),
+}));
 ---
 
 <section class="hero">
-  <h1 aria-label={t({ en: "Hi, I'm Frency", "zh-cn": "你好，我是晓风。" })}>
-    <span class="greeting">{t({ en: "Hi, I'm", "zh-cn": "你好，" })}</span>
-    <span class="name">{locale === "zh-cn" && "我是"}<a class="portrait" href={about} aria-label={t({ en: "About Frency", "zh-cn": "关于晓风" })}>
-      <Image src={AvatarImage} alt="" width={320} height={320} loading="eager" />
-    </a>{t({ en: "Frency", "zh-cn": "晓风。" })}</span>
-  </h1>
-  <div class="hero-copy">
-    <p>{t({
-      en: "Backend engineer and indie developer. I write about software, SEO, building products for global markets, and what I learn along the way.",
-      "zh-cn": "后端工程师、独立开发者。在这里记录软件工程、SEO、出海实践，以及工作与生活中的思考。",
-    })}</p>
-    <nav aria-label={t({ en: "Quick links", "zh-cn": "快捷链接" })}>
-      <a href={about}>{t({ en: "About me", "zh-cn": "关于我" })} →</a>
-      <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-      <a href={`/${locale}/rss.xml`} target="_blank" rel="noopener noreferrer">RSS ↗</a>
-      <a href={getRelativeLocaleUrl(locale, "/ask/")}>{t({ en: "Ask AI", "zh-cn": "AI 问答" })} →</a>
-    </nav>
+  <div class="hero-inner l-content">
+    <div class="hero-stage">
+      <h1 class="hero-title" aria-label={t({ en: "Hi, I'm Frency", "zh-cn": "你好，我是晓风。" })}>
+        <span class="greeting">{greeting}</span>
+        <span class="name">{locale === "zh-cn" && "我是"}<a class="portrait" href={about} aria-label={t({ en: "About Frency", "zh-cn": "关于晓风" })}>
+          <Image src={AvatarImage} alt="" width={512} height={512} loading="eager" />
+        </a>{name}</span>
+      </h1>
+      <div class="hero-title highlight" aria-hidden="true">
+        <span class="greeting">{greeting}</span>
+        <span class="name">{locale === "zh-cn" && "我是"}<span class="portrait"></span>{name}</span>
+      </div>
+    </div>
+    <div class="hero-copy">
+      <p>{t({
+        en: "Backend engineer and indie developer. I write about software, SEO, building products for global markets, and what I learn along the way.",
+        "zh-cn": "后端工程师、独立开发者。在这里记录软件工程、SEO、出海实践，以及工作与生活中的思考。",
+      })}</p>
+      <nav aria-label={t({ en: "Quick links", "zh-cn": "快捷链接" })}>
+        <a href={about}>{t({ en: "About me", "zh-cn": "关于我" })} →</a>
+        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        <a href={`/${locale}/rss.xml`} target="_blank" rel="noopener noreferrer">RSS ↗</a>
+        <a href={getRelativeLocaleUrl(locale, "/ask/")}>{t({ en: "Ask AI", "zh-cn": "AI 问答" })} →</a>
+      </nav>
+    </div>
   </div>
+
+  {headlines.length > 0 && (
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        {[headlines, headlines].map(items => (
+          <span class="ticker-set">
+            {items.map(({ title, date }) => (
+              <span class="ticker-item">
+                <span class="ticker-date" data-text={date}></span>
+                <span data-text={title}></span>
+              </span>
+            ))}
+          </span>
+        ))}
+      </div>
+    </div>
+  )}
 </section>
 
+<script>
+  import { initHeroLight } from "@/scripts/heroLight";
+  const hero = document.querySelector<HTMLElement>(".hero");
+  if (hero) initHeroLight(hero);
+</script>
+
 <style>
-  .hero { padding-block: clamp(64px, 10vw, 144px) clamp(72px, 10vw, 144px); }
-  h1 {
-    font: 700 clamp(3.25rem, 8.6vw, 8.25rem)/1.08 var(--font-title);
-    letter-spacing: -.02em;
+  .hero {
+    --light-x: 30vw;
+    --light-y: 28svh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: calc(100svh - 82px);
+    position: relative;
+    overflow: hidden;
   }
-  h1:lang(zh) { line-height: 1.12; letter-spacing: normal; }
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    width: 728px;
+    height: 728px;
+    background: radial-gradient(circle 520px, var(--glow-inner), var(--glow-outer) 40%, transparent 70%);
+    transform: translate3d(calc(var(--light-x) - 50%), calc(var(--light-y) - 50%), 0);
+  }
+  .hero-inner {
+    position: relative;
+    padding-block: clamp(40px, 5vw, 72px) clamp(112px, 10vw, 144px);
+  }
+  .hero-stage { position: relative; }
+  .hero-title {
+    font: 700 clamp(3.5rem, 8.6vw, 8.5rem)/1.06 var(--font-title);
+    letter-spacing: -.02em;
+    color: var(--hero-dim);
+  }
+  .hero-title:lang(zh) { line-height: 1.12; letter-spacing: normal; }
   .greeting, .name {
     display: block;
+    width: fit-content;
     white-space: nowrap;
-    animation: rise 1.1s cubic-bezier(.16, 1, .3, 1) backwards;
   }
-  .name { animation-delay: .12s; }
+  h1 > span { animation: rise 1.2s cubic-bezier(.16, 1, .3, 1) backwards; }
+  h1 .name { animation-delay: .14s; }
+  .highlight {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    user-select: none;
+    mask-image: radial-gradient(circle 420px at var(--title-x, 30%) var(--title-y, 40%),
+      black, #000e 28%, #0003 60%, transparent 85%);
+    animation: fade 1s 1.1s backwards;
+  }
+  .highlight > span {
+    color: transparent;
+    background: var(--hero-lit);
+    background-clip: text;
+  }
   @keyframes rise {
-    from { opacity: 0; filter: blur(6px); transform: translateY(28px); }
+    from { opacity: 0; filter: blur(8px); transform: translateY(32px); }
   }
   @keyframes fade {
     from { opacity: 0; transform: translateY(12px); }
   }
   .portrait {
     display: inline-block;
+    overflow: hidden;
     width: 1.3em;
     height: .86em;
     vertical-align: -.06em;
     margin-inline-end: .24em;
-    background: var(--border);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-primary) 12%, transparent);
   }
   .portrait:lang(zh) { margin-inline: .1em; }
+  a.portrait {
+    background: var(--bg-surface);
+    box-shadow: 0 0 0 1px #e2b86759, 0 20px 50px -18px #e2b86766;
+  }
+  :global(html[data-theme="light"]) a.portrait {
+    box-shadow: 0 0 0 1px #8a521259, 0 22px 50px -18px #d678288c;
+  }
   .portrait img {
     display: block;
     width: 100%;
     height: 100%;
     object-fit: cover;
     object-position: 50% 28%;
-    filter: grayscale(1) contrast(1.05);
-    transition: filter .5s;
+    filter: grayscale(1) contrast(1.1) brightness(.9);
+    transition: filter .6s;
   }
-  h1:is(:hover, :focus-within) img { filter: none; }
+  .hero:hover img, .portrait:focus-visible img { filter: none; }
   .hero-copy {
-    max-width: 560px;
-    margin: clamp(48px, 6vw, 88px) 0 0 auto;
-    animation: fade 1.2s .45s backwards;
+    max-width: 540px;
+    margin: clamp(32px, 3.6vw, 56px) 0 0 auto;
+    animation: fade 1.2s .5s backwards;
   }
   p {
     margin: 0;
-    font-size: clamp(1.125rem, 1.7vw, 1.5rem);
-    line-height: 1.55;
-    letter-spacing: -.01em;
-    color: var(--text-primary);
+    font-size: clamp(1.125rem, 1.6vw, 1.375rem);
+    line-height: 1.7;
   }
-  p:lang(zh) { line-height: 1.8; letter-spacing: .02em; }
+  p:lang(zh) { line-height: 1.85; letter-spacing: .02em; }
   nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px 32px;
-    margin-top: 40px;
+    gap: 4px 32px;
+    margin-top: 36px;
     line-height: 1.5;
   }
   nav a {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     min-height: 44px;
-    padding-bottom: 2px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--border-strong);
   }
-  nav a:is(:hover, :focus-visible) {
-    color: var(--accent);
-    border-color: currentColor;
+  nav a:is(:hover, :focus-visible) { color: var(--accent); border-color: currentColor; }
+
+  .ticker {
+    position: absolute;
+    inset: auto 0 0;
+    padding-block: 18px;
+    overflow: hidden;
+    border-block: 1px solid var(--border);
+    background: var(--ticker-bg);
+    line-height: 1.5;
+  }
+  .ticker-track, .ticker-set { display: flex; width: max-content; }
+  .ticker-track { animation: ticker 70s linear infinite; }
+  @keyframes ticker { to { transform: translateX(-50%); } }
+  .ticker-item {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 14px;
+    padding-right: 56px;
+    white-space: nowrap;
+    font: 1.125rem/1.5 var(--font-serif);
+    color: var(--text-secondary);
+  }
+  .ticker-item:lang(zh) { letter-spacing: .04em; }
+  /* Keep decorative repeats out of page search. The post list contains the actual titles. */
+  .ticker-item [data-text]::before { content: attr(data-text); }
+  .ticker-item::after {
+    content: "";
+    align-self: center;
+    width: 6px;
+    height: 6px;
+    margin-left: 42px;
+    background: var(--accent);
+    transform: rotate(45deg) translateY(-3px);
+  }
+  .ticker-date {
+    font: .6875rem/1.5 var(--font-mono);
+    letter-spacing: .14em;
+    color: var(--text-muted);
   }
   @media (max-width: 640px) {
-    .hero { padding-block: 40px 72px; }
-    h1 { font-size: min((100vw - 48px) / 5.2, 4.5rem); }
-    h1:lang(zh) { font-size: min((100vw - 48px) / 6.9, 4rem); }
+    .hero { min-height: auto; }
+    .hero-inner { padding-block: 40px 120px; }
+    .hero-title { font-size: min((100vw - 48px) / 5.2, 4.5rem); }
+    .hero-title:lang(zh) { font-size: min((100vw - 48px) / 6.9, 4rem); }
     .hero-copy { margin-left: 0; }
+    .ticker-item { font-size: .9375rem; }
   }
 </style>

@@ -92,8 +92,7 @@ for (const post of posts) {
 
 <style>
   .activity-log {
-    padding-block: 32px 24px;
-    border-top: 1px solid var(--text-primary);
+    padding-block: clamp(80px, 9vw, 128px) 24px;
   }
   .label {
     font: 400 12px/1.7 var(--font-mono);
@@ -121,23 +120,24 @@ for (const post of posts) {
   }
   .month + .month { margin-top: 8px; }
   .days {
-    --single: #c59a80;
-    --multiple: var(--accent);
     display: grid;
     grid-template-columns: repeat(var(--days), 1fr);
     gap: 4px;
   }
-  :global(html.dark) .days { --single: #a57c63; --multiple: #eac5aa; }
   .days > * { aspect-ratio: 1; background: var(--bg-muted); }
   .days a {
-    background: var(--single);
-    transition: transform .2s, background-color .2s;
+    background: var(--day-active);
+    transition: transform .2s, background-color .2s, box-shadow .2s;
   }
-  .days .multiple { background: var(--multiple); }
+  .days .multiple {
+    background: var(--accent);
+    box-shadow: 0 0 18px var(--day-glow);
+  }
   .days a:is(:hover, :focus-visible) {
     z-index: 1;
-    transform: scale(1.35);
-    background: var(--accent);
+    transform: scale(1.4);
+    background: var(--accent-hover);
+    box-shadow: 0 0 24px #f3d79c99;
   }
   .preview {
     min-height: 1.7em;

@@ -37,20 +37,4 @@ const { title, description } = Astro.props.frontmatter || Astro.props;
   .article-shell :global(iframe) { max-width: 100%; }
   .article-shell :global(iframe[src*="youtube"]),
   .article-shell :global(iframe[src*="vimeo"]) { width: 100%; height: auto; aspect-ratio: 16 / 9; }
-  .article-shell :global(figure) { max-width: 100%; margin-block: 28px; }
-  .article-shell :global(figcaption) {
-    font: .75rem/1.75 var(--font-mono);
-    color: var(--text-muted);
-  }
-  .article-shell :global(details) {
-    padding-block: 12px;
-    border-block: 1px solid var(--border);
-    margin-bottom: 28px;
-  }
-  .article-shell :global(summary) {
-    cursor: pointer;
-    font: .75rem/1.75 var(--font-mono);
-    letter-spacing: .12em;
-    text-transform: uppercase;
-  }
 </style>

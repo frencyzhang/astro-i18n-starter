@@ -31,7 +31,7 @@ const tocLabel = isEn ? "Table of contents" : "文章目录";
 
 <Base {title} {description} isArticle>
   <div class="post-layout">
-    <header class="post-header">
+    <header class="post-header reading-copy">
       <div class="post-meta">
         <a href={getRelativeLocaleUrl(locale, "/blog/")}>← {isEn ? "Back to blog" : "返回博客"}</a>
         <time datetime={pubDate.toISOString()}>{dateLabel}</time>
@@ -126,12 +126,7 @@ const tocLabel = isEn ? "Table of contents" : "文章目录";
     overflow-wrap: anywhere;
   }
   .post-layout > * { min-width: 0; }
-  .post-header {
-    margin-bottom: 28px;
-    font-size: 1.125rem;
-    line-height: 1.75;
-  }
-  .post-header:lang(zh) { line-height: 1.9; letter-spacing: .02em; }
+  .post-header { margin-bottom: 28px; }
   .post-meta {
     display: flex;
     flex-wrap: wrap;
@@ -145,7 +140,7 @@ const tocLabel = isEn ? "Table of contents" : "文章目录";
     color: var(--accent);
     text-decoration: underline;
     text-underline-offset: .3em;
-    text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+    text-decoration-color: #e2b86759;
   }
   .post-meta a:hover { text-decoration-color: currentColor; }
   .post-header h1 { margin-block: 24px 32px; text-wrap: wrap; }
@@ -153,14 +148,15 @@ const tocLabel = isEn ? "Table of contents" : "文章目录";
     margin-block: 0 32px;
     padding: 4px 0 4px 24px;
     border-inline-start: 2px solid var(--accent);
-    color: var(--text-secondary);
+    color: var(--text-primary);
     font-size: 1.25rem;
   }
   .post-header figure { margin-top: 28px; border: 1px solid var(--border); background: var(--bg-surface); }
   details.post-outline { border-block: 1px solid var(--border); }
   .post-outline summary, .post-outline h2 {
     padding-block: 12px;
-    font: 400 .75rem/1.75 var(--font-mono);
+    color: var(--text-primary);
+    font: 400 .75rem/1.85 var(--font-mono);
     letter-spacing: .12em;
     text-transform: uppercase;
   }
@@ -173,12 +169,8 @@ const tocLabel = isEn ? "Table of contents" : "文章目录";
   .side-outline { display: none; }
   .post-end { margin-top: 48px; }
   .post-tags { display: flex; flex-wrap: wrap; gap: 12px 20px; font: .9rem/1.6 var(--font-mono); color: var(--accent); }
-  .post-author { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--text-primary); }
+  .post-author { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border-strong); }
   .post-outline a:hover, .post-end a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: .25em; }
-
-  @media (max-width: 640px) {
-    .post-header { font-size: 1.0625rem; }
-  }
 
   @media (min-width: 1280px) {
     .post-layout { grid-template-columns: var(--reading) minmax(0, 320px); column-gap: min(6vw, 100px); }
@@ -192,7 +184,7 @@ const tocLabel = isEn ? "Table of contents" : "文章目录";
       max-height: calc(100vh - var(--header-offset) - 2rem);
       overflow-y: auto;
       scrollbar-width: thin;
-      border-top: 1px solid var(--text-primary);
+      border-top: 1px solid var(--border-strong);
       padding-inline-end: 8px;
     }
     .side-outline a { padding-block: .45em; font-size: .875rem; color: var(--text-secondary); }

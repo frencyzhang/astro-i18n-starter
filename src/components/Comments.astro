@@ -19,7 +19,11 @@ const isEn = lang === "en";
   .twikoo-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 1rem; color: var(--text-primary); }
   .twikoo-title::before { content: ""; display: inline-block; width: .5em; height: .5em; margin-right: .5em; background: var(--accent); transform: rotate(45deg); vertical-align: middle; }
   .twikoo-wrap .twikoo { color: var(--text-primary); }
-  .twikoo-wrap .el-button--primary { background-color: var(--accent) !important; border-color: var(--accent) !important; }
+  .twikoo-wrap .el-button--primary {
+    color: var(--bg-primary) !important;
+    background-color: var(--accent) !important;
+    border-color: var(--accent) !important;
+  }
   .twikoo-wrap .tk-comments a, .twikoo-wrap .tk-action-link, .twikoo-wrap .tk-admin-config svg, .twikoo-wrap .tk-comments-title svg { color: var(--accent); }
   .twikoo-wrap .el-textarea__inner, .twikoo-wrap .el-input__inner { background: var(--bg-surface, transparent); color: var(--text-primary); border-color: var(--border); }
   .twikoo-wrap .el-textarea__inner:focus, .twikoo-wrap .el-input__inner:focus { border-color: var(--accent); }

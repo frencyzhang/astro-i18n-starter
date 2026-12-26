@@ -74,6 +74,6 @@ export const getStaticPaths = async () => {
     </div>
 
     <ol class="post-list">
-        {posts.map((post, index) => <PostCard {post} eager={index === 0} />)}
+        {posts.map((post, index) => <PostCard {post} {index} eager={index === 0} />)}
     </ol>
 </Layout>

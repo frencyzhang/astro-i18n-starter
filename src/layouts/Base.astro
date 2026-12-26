@@ -81,20 +81,14 @@ const ogImageUrl = new URL("/ogp.png", siteOrigin);
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="icon" sizes="192x192" href="/android-icon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="dark light" />
     <script is:inline>
       (() => {
         let saved;
-        try { saved = localStorage.getItem("theme"); } catch { /* Use the system preference. */ }
-        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        const isDark = saved === "dark" || (!saved && prefersDark);
-        if (isDark) {
-          document.documentElement.dataset.theme = "dark";
-          document.documentElement.classList.add("dark");
-        } else {
-          document.documentElement.dataset.theme = "light";
-          document.documentElement.classList.remove("dark");
-        }
+        try { saved = localStorage.getItem("theme"); } catch { /* Storage is optional. */ }
+        const dark = saved !== "light";
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.documentElement.classList.toggle("dark", dark);
       })();
     </script>
 
@@ -124,7 +118,7 @@ const ogImageUrl = new URL("/ogp.png", siteOrigin);
   <body>
     <Header />
 
-    <main class:list={["l-main", isHome && "is-home", isArticle ? "l-content-article" : "l-content"]}>
+    <main class:list={["l-main", isHome ? "is-home" : isArticle ? "l-content-article" : "l-content"]}>
       {showHomeLink && (
         <a class="home-link" href={getRelativeLocaleUrl(locale, "/")}>
           ← {t({ en: "Home", "zh-cn": "首页" })}

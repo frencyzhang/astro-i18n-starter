@@ -19,6 +19,7 @@ const links = [
 ---
 
 <footer class="site-footer l-content">
+  <p class="wordmark" aria-hidden="true">{t({ en: "Frency", "zh-cn": "晓风" })}</p>
   <p class="section-title">
     {t({ en: "Frency · Notes on software and building products", "zh-cn": "晓风 · 技术、独立开发与生活" })}
   </p>
@@ -37,23 +38,37 @@ const links = [
 </footer>
 
 <style>
-  .site-footer { padding-block: clamp(96px, 12vw, 160px) 48px; }
-  .section-title {
+  .site-footer {
+    padding-block: clamp(120px, 14vw, 200px) 48px;
+  }
+  .wordmark {
+    margin: 0 0 40px -.04em;
+    white-space: nowrap;
+    font: 700 clamp(120px, 26vw, 400px)/.85 var(--font-title);
+    letter-spacing: -.03em;
+    color: transparent;
+    -webkit-text-stroke: 1px var(--border-strong);
+    user-select: none;
+  }
+  .wordmark:lang(en) { font-size: min(26vw, 400px); }
+  .site-footer .section-title {
+    font-size: clamp(1.75rem, 3.4vw, 3rem);
     margin: 0;
     max-width: 18ch;
   }
   .site-nav {
-    border-top: 1px solid var(--text-primary);
+    border-top: 1px solid var(--border-strong);
     margin-top: 56px;
     padding-top: 28px;
-    gap: 16px 32px;
+    gap: 0 32px;
   }
+  .site-nav a, .credits a { display: inline-flex; align-items: center; min-height: 44px; }
   .credits {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 12px;
-    margin-top: 48px;
+    margin-top: 40px;
     font: 400 .75rem/1.7 var(--font-mono);
     letter-spacing: .16em;
     text-transform: uppercase;
@@ -64,6 +79,5 @@ const links = [
   @media (max-width: 640px) {
     .site-nav { gap: 0 24px; }
     .site-nav a { justify-content: center; min-width: 44px; }
-    .credits a { display: inline-flex; align-items: center; min-height: 44px; }
   }
 </style>

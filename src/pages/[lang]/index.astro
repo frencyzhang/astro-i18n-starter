@@ -22,26 +22,24 @@ const books = (await getCollection("books", book => book.id.startsWith(locale + 
 ---
 
 <Layout isHome>
-  <Hero {locale} />
-  <ActivityLog {locale} {posts} />
+  <Hero {locale} {posts} />
+  <div class="l-content">
+    <ActivityLog {locale} {posts} />
 
-  <section id="writing" aria-labelledby="writing-title">
-    <h2 class="section-title" id="writing-title">
-      <a href={getRelativeLocaleUrl(locale, "/blog/")}>{t({ en: "Writing", "zh-cn": "博客" })}</a>
-      <small>( {posts.length} )</small>
-    </h2>
-    <ol class="post-list">
-      {posts.map(post => <PostCard {post} heading="h3" />)}
-    </ol>
-  </section>
+    <section id="writing" aria-labelledby="writing-title">
+      <h2 class="section-title" id="writing-title">
+        <a href={getRelativeLocaleUrl(locale, "/blog/")}>{t({ en: "Writing", "zh-cn": "博客" })}</a>
+        <small>( {posts.length} )</small>
+      </h2>
+      <ol class="post-list">
+        {posts.map((post, index) => <PostCard {post} {index} heading="h3" />)}
+      </ol>
+    </section>
 
-  {books.length > 0 && <BookshelfSection {books} {locale} />}
+    {books.length > 0 && <BookshelfSection {books} {locale} />}
+  </div>
 </Layout>
 
 <style>
-  #writing {
-    margin-top: clamp(80px, 10vw, 144px);
-    margin-bottom: clamp(128px, 16vw, 216px);
-  }
   h2 a:hover { color: var(--accent); }
 </style>

@@ -11,7 +11,7 @@
 }
 
 .l-main.is-home {
-	padding-block: 0 clamp(48px, 6vw, 72px);
+	padding: 0;
 }
 
 .home-link,
@@ -25,8 +25,8 @@
 	display: flex;
 	align-items: center;
 	width: fit-content;
-	min-height: 26px;
-	margin-bottom: 48px;
+	min-height: 44px;
+	margin-bottom: 40px;
 	line-height: 1.7;
 }
 .home-link:lang(zh) { letter-spacing: .12em; }
@@ -40,11 +40,12 @@
 	display: flex;
 	align-items: center;
 	flex-wrap: wrap;
+	color: var(--text-secondary);
 }
 
 .is-home .section-title,
 .site-footer .section-title {
-	font: 700 clamp(2.5rem, 5.4vw, 5rem)/1.1 var(--font-title);
+	font: 700 clamp(2.5rem, 5.4vw, 5.25rem)/1.1 var(--font-title);
 	letter-spacing: -.015em;
 	color: var(--text-primary);
 	overflow-wrap: anywhere;
@@ -52,11 +53,9 @@
 
 .page-title {
 	font: 700 clamp(2.5rem, 5.4vw, 4.25rem)/1.15 var(--font-title);
-	letter-spacing: -.015em;
+	letter-spacing: -.01em;
 	overflow-wrap: anywhere;
 }
-
-.page-title:lang(zh) { letter-spacing: .01em; }
 
 :is(.is-home, .site-footer) .section-title:lang(zh) {
 	letter-spacing: .01em;
@@ -78,17 +77,16 @@
 		align-items: center;
 		min-height: 44px;
 	}
-
-	.home-link { min-height: 44px; }
 }
 
 .post-list {
-	margin-top: 48px;
-	border-top: 1px solid var(--text-primary);
+	margin-top: 56px;
+	border-top: 1px solid var(--border-strong);
 }
 
 .is-home :is(#writing, #reading) {
-	scroll-margin-top: max(0px, clamp(80px, 10vw, 144px) - var(--header-offset));
+	padding-block: clamp(96px, 11vw, 160px) clamp(48px, 6vw, 72px);
+	scroll-margin-top: calc(72px - var(--header-offset));
 }
 
 .archive-tools {
