@@ -1,98 +1,47 @@
 ---
-import { LOCALES, useTranslations, type Lang } from "@/i18n";
+import { localeParams, useTranslations, type Lang } from "@/i18n";
 import Layout from "@/layouts/Base.astro";
 import Hero from "@/components/Hero.astro";
+import ActivityLog from "@/components/ActivityLog.astro";
 import PostCard from "@/components/PostCard.astro";
 import BookshelfSection from "@/components/BookshelfSection.astro";
 import { getRelativeLocaleUrl } from "astro:i18n";
 import { getCollection } from "astro:content";
 
+export function getStaticPaths() {
+  return localeParams;
+}
+
 const locale = Astro.currentLocale as Lang;
 const t = useTranslations(locale);
-
-const posts = (await getCollection("blog"))
-  .filter((post) => post.id.split("/")[0] === locale)
+const posts = (await getCollection("blog", post => post.id.startsWith(locale + "/")))
   .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
-  .slice(0, 6);
-
-const books = (await getCollection("books"))
-  .filter((book) => book.id.split("/")[0] === locale)
-  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
-  .slice(0, 4);
-
-export const getStaticPaths = () =>
-  Object.keys(LOCALES).map((lang) => ({
-    params: { lang },
-  }));
+  .slice(0, 10);
+const books = (await getCollection("books", book => book.id.startsWith(locale + "/")))
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 ---
 
-<Layout isHome={true}>
-  <Hero locale={locale} />
+<Layout isHome>
+  <Hero {locale} />
+  <ActivityLog {locale} {posts} />
 
-  <!-- Latest Posts -->
-  <section class="mt-8 sm:mt-10">
-    <div class="mb-3 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-
-        <h2 class="font-title text-[22px] font-bold tracking-normal text-[var(--text-primary)]">
-          {t({ en: "Latest Posts", "zh-cn": "最新文章", ja: "最新の投稿", ar: "أحدث المشاركات" })}
-        </h2>
-
-      </div>
-      <a
-        href={getRelativeLocaleUrl(locale, "/blog")}
-        class="group inline-flex items-center gap-1.5 rounded-[var(--radius-small)] border border-[var(--border)] bg-[var(--bg-surface)] px-3.5 py-1 text-[13.5px] font-medium text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition-all"
-      >
-        <span>{t({ en: "View All", "zh-cn": "查看全部", ja: "すべて見る", ar: "عرض الكل" })}</span>
-        <span class="transition-transform group-hover:translate-x-1">→</span>
-      </a>
-    </div>
-
-    <div class="border-t border-[var(--border)]">
-      {
-        posts.map((post) => {
-          const [, ...id] = post.id.split("/");
-          return (
-            <PostCard
-              title={post.data.title}
-              description={post.data.description}
-              pubDate={post.data.date.toLocaleDateString(locale)}
-              category={post.data.categories?.[0]}
-              datetime={post.data.date.toISOString()}
-              href={getRelativeLocaleUrl(locale, `/blog/${id.join("/")}/`)}
-            />
-          );
-        })
-      }
-    </div>
+  <section id="writing" aria-labelledby="writing-title">
+    <h2 class="section-title" id="writing-title">
+      <a href={getRelativeLocaleUrl(locale, "/blog/")}>{t({ en: "Writing", "zh-cn": "博客" })}</a>
+      <small>( {posts.length} )</small>
+    </h2>
+    <ol class="post-list">
+      {posts.map(post => <PostCard {post} heading="h3" />)}
+    </ol>
   </section>
 
-  <!-- Bookshelf Section -->
-  {books.length > 0 && <BookshelfSection books={books} locale={locale} />}
-
-  <!-- Quiet text navigation -->
-  <nav class="section-nav" aria-label="Site sections">
-    <a href={getRelativeLocaleUrl(locale, "/categories")}>{t({ en: "Categories", "zh-cn": "全站分类", ja: "カテゴリー", ar: "التصنيفات" })}</a>
-    <span aria-hidden="true">·</span>
-    <a href={getRelativeLocaleUrl(locale, "/tags")}>{t({ en: "Tags", "zh-cn": "标签", ja: "タグ", ar: "الوسوم" })}</a>
-    <span aria-hidden="true">·</span>
-    <a href={getRelativeLocaleUrl(locale, "/about")}>{t({ en: "About Me", "zh-cn": "关于作者", ja: "プロフィール", ar: "حول" })}</a>
-  </nav>
+  {books.length > 0 && <BookshelfSection {books} {locale} />}
 </Layout>
 
 <style>
-  .section-nav {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 18px;
-    margin-block: 64px 24px;
-    padding-top: 28px; border-top: 1px solid var(--border);
-    font-family: var(--font-title);
-    font-size: 1.02rem;
-    letter-spacing: 0;
-    color: var(--text-muted);
+  #writing {
+    margin-top: clamp(80px, 10vw, 144px);
+    margin-bottom: clamp(128px, 16vw, 216px);
   }
-  .section-nav a { color: var(--text-secondary); text-decoration: none; }
-  .section-nav a:hover { color: var(--accent); }
+  h2 a:hover { color: var(--accent); }
 </style>

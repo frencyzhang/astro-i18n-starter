@@ -1,7 +1,7 @@
 ---
 import { LOCALES, useTranslations, type Lang } from "@/i18n";
 import Layout from "@/layouts/Base.astro";
-import { Image } from "astro:assets";
+import PostCard from "@/components/PostCard.astro";
 import { getCollection } from "astro:content";
 import PageHeadline from "@/components/PageHeadline.astro";
 import Pagination from "@/components/Pagination.astro";
@@ -44,154 +44,13 @@ const description = t({
 ---
 
 <Layout title={pageTitle} {description}>
-  <PageHeadline {title} />
+  <PageHeadline {title}>
+    <p>{description}</p>
+  </PageHeadline>
 
-  <p class="archive-description">
-    {description}
-  </p>
-
-  <ul class="blog-list">
-    {
-      page.data.map((post, idx) => {
-        const [, ...id] = post.id.split("/");
-        return (
-          <li>
-            <a href={`/${locale}/blog/${id.join("/")}/`} class:list={["blog-row group", !post.data.cover && "no-cover"]}>
-              {post.data.cover && (
-                <div class="blog-cover">
-                  <Image
-                    src={post.data.cover}
-                    alt={post.data.title}
-                    width={480}
-                    height={270}
-                    loading={idx === 0 ? "eager" : "lazy"}
-                    fetchpriority={idx === 0 ? "high" : "auto"}
-                    class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
-                </div>
-              )}
-              <div class="blog-copy">
-                <div class="meta-line">
-                  <time datetime={post.data.date.toISOString()}>
-                    {new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(post.data.date)}
-                  </time>
-                  {post.data.categories?.[0] && (
-                    <span class="category-pill">#{post.data.categories[0]}</span>
-                  )}
-                </div>
-                <h2>{post.data.title}</h2>
-                <p>{post.data.description}</p>
-              </div>
-            </a>
-          </li>
-        );
-      })
-    }
-  </ul>
+  <ol class="post-list">
+    {page.data.map((post, index) => <PostCard {post} eager={index === 0} />)}
+  </ol>
 
   <Pagination page={page} lang={locale} />
 </Layout>
-
-<style>
-  .archive-description {
-    margin-block-start: var(--sp-s);
-    color: var(--text-secondary);
-    font-size: 1.05rem;
-    max-width: 720px;
-    line-height: 1.7;
-  }
-
-  .blog-list {
-    margin-block-start: var(--sp-m);
-    display: grid;
-    gap: 0;
-    max-width: 1120px;
-    list-style: none;
-    padding: 0;
-  }
-
-  li {
-    border-bottom: 1px solid var(--border);
-  }
-
-  .blog-row {
-    display: grid;
-    grid-template-columns: minmax(0, 160px) minmax(0, 1fr);
-    gap: clamp(20px, 3vw, 36px);
-    padding-block: clamp(22px, 3vw, 32px);
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .blog-row.no-cover { grid-template-columns: 1fr; }
-
-  .blog-row:hover h2 {
-    color: var(--accent);
-  }
-
-  .blog-cover {
-    aspect-ratio: 16 / 9;
-    overflow: hidden;
-    border-radius: var(--radius);
-    background: var(--bg-muted);
-    border: 1px solid var(--border);
-  }
-
-  .blog-copy {
-    align-self: center;
-    min-width: 0;
-  }
-
-  .meta-line {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    font-family: var(--font-mono);
-    font-size: 0.82rem;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .category-pill {
-    padding: 1px 7px;
-    border-radius: var(--radius-small);
-    background: var(--bg-muted);
-    color: var(--text-secondary);
-    font-size: 0.78rem;
-    font-weight: 500;
-  }
-
-  .blog-copy h2 {
-    margin-top: 8px;
-    font-family: var(--font-sans);
-    font-size: clamp(1.2rem, 2vw, 1.55rem);
-    font-weight: 700;
-    color: var(--text-primary);
-    line-height: 1.38;
-    transition: color 0.2s ease;
-  }
-
-  .blog-copy p {
-    margin-top: 8px;
-    color: var(--text-secondary);
-    font-size: 0.95rem;
-    line-height: 1.65;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  @media (max-width: 640px) {
-    .blog-row {
-      grid-template-columns: 1fr;
-      gap: 12px;
-      padding-block: 20px;
-    }
-    .blog-cover { max-width: 180px; }
-    .blog-copy h2 {
-      font-size: 1.25rem;
-    }
-  }
-</style>

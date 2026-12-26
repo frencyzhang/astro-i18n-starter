@@ -1,6 +1,7 @@
 ---
 // Basic Layout for All Pages
 
+import { getRelativeLocaleUrl } from "astro:i18n";
 import Footer from "@/components/Footer.astro";
 import Header from "@/components/Header.astro";
 import BackToTop from "@/components/BackToTop.astro";
@@ -17,6 +18,7 @@ interface Props {
   frontmatter?: undefined;
   isArticle?: boolean;
   isHome?: boolean;
+  showHomeLink?: boolean;
 }
 
 const {
@@ -24,6 +26,7 @@ const {
   description,
   isArticle = false,
   isHome = false,
+  showHomeLink = !isHome,
 } = Astro.props.frontmatter || Astro.props;
 
 const locale = Astro.currentLocale as Lang;
@@ -81,7 +84,8 @@ const ogImageUrl = new URL("/ogp.png", siteOrigin);
     <meta name="color-scheme" content="light dark" />
     <script is:inline>
       (() => {
-        const saved = localStorage.getItem("theme");
+        let saved;
+        try { saved = localStorage.getItem("theme"); } catch { /* Use the system preference. */ }
         const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
         const isDark = saved === "dark" || (!saved && prefersDark);
         if (isDark) {
@@ -105,14 +109,16 @@ const ogImageUrl = new URL("/ogp.png", siteOrigin);
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:site" content={t(X_ACCOUNT)} />
 
-    <!-- External Resource -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" href="/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/geist-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
 
-
-    <link rel="preload" as="style" fetchpriority="high" href="https://fonts.googleapis.com/icon?family=Material+Icons+Sharp&display=swap" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Sharp&display=swap" media="print" onload={`this.media='all'`} />
-
+    {!isHome && (
+      <>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Sharp&display=swap" media="print" onload={`this.media='all'`} />
+      </>
+    )}
     <LocaleHtmlHead />
   </head>
 
@@ -120,11 +126,24 @@ const ogImageUrl = new URL("/ogp.png", siteOrigin);
     <Header />
 
     <main class:list={["l-main", isHome && "is-home", isArticle ? "l-content-article" : "l-content"]}>
+      {showHomeLink && (
+        <a class="home-link" href={getRelativeLocaleUrl(locale, "/")}>
+          ← {t({ en: "Home", "zh-cn": "首页" })}
+        </a>
+      )}
       <slot />
     </main>
 
     <Footer />
     <BackToTop />
+
+    <script>
+      document.querySelectorAll<HTMLAnchorElement>("a[data-language]").forEach((link) => {
+        link.addEventListener("click", () => {
+          try { localStorage.selectedLang = link.lang; } catch { /* The link works without storage. */ }
+        });
+      });
+    </script>
 
     { import.meta.env.DEV && <style>:root { scroll-behavior: auto }</style> }
   </body>

@@ -1,59 +1,69 @@
 ---
-import LocalesHomeList from "@/components/i18n/LocalesHomeList.astro";
-import { useTranslations, type Lang } from "@/i18n";
-const t = useTranslations(Astro.currentLocale as Lang);
-const currentYear = new Date().getFullYear();
-const copyrightOwner = t({ en: "frency", "zh-cn": "xiaofeng" });
+import { getRelativeLocaleUrl } from "astro:i18n";
+import { LOCALES, useTranslations, type Lang } from "@/i18n";
+import { GITHUB_URL } from "@/consts";
+
+const locale = Astro.currentLocale as Lang;
+const t = useTranslations(locale);
+const links = [
+  ["/blog", t({ en: "Blog", "zh-cn": "博客" })],
+  ["/books", t({ en: "Reading", "zh-cn": "读书" })],
+  ["/projects", t({ en: "Projects", "zh-cn": "项目" })],
+  ["/categories", t({ en: "Categories", "zh-cn": "分类" })],
+  ["/tags", t({ en: "Tags", "zh-cn": "标签" })],
+  ["/friends", t({ en: "Friends", "zh-cn": "友链" })],
+  ["/guestbook", t({ en: "Guestbook", "zh-cn": "留言板" })],
+  ["/about", t({ en: "About", "zh-cn": "关于" })],
+  ["/ask", t({ en: "Ask AI", "zh-cn": "AI 问答" })],
+];
 ---
 
-<footer class="site-footer">
-  <div class="footer-inner l-content">
-    <div class="footer-primary">
-      <div class="footer-tagline">{t({ en: "Frency · Notes on software and building products", "zh-cn": "晓风 · 技术、独立开发与生活" })}</div>
-      <div class="copy">
-        ©2024 - {currentYear} By {copyrightOwner}
-      </div>
-    </div>
-    <div class="footer-secondary">
-      <ul class="locale-list"><LocalesHomeList /></ul>
-      <div class="icp-info">
-        <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">苏ICP备2023046043号-3</a>
-      </div>
-    </div>
+<footer class="site-footer l-content">
+  <p class="section-title">
+    {t({ en: "Frency · Notes on software and building products", "zh-cn": "晓风 · 技术、独立开发与生活" })}
+  </p>
+  <nav class="site-nav" aria-label={t({ en: "Footer navigation", "zh-cn": "页脚导航" })}>
+    {links.map(([href, label]) => <a href={getRelativeLocaleUrl(locale, href)}>{label}</a>)}
+    {Object.entries(LOCALES).filter(([lang]) => lang !== locale).map(([lang, config]) => (
+      <a href={getRelativeLocaleUrl(lang, "/")} lang={lang} data-language>{config.label}</a>
+    ))}
+    <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    <a href={`/${locale}/rss.xml`} target="_blank" rel="noopener noreferrer">RSS ↗</a>
+  </nav>
+  <div class="credits">
+    <span>©2024 - {new Date().getFullYear()} By {locale === "en" ? "Frency" : "Xiaofeng"}</span>
+    <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">苏ICP备2023046043号-3</a>
   </div>
 </footer>
 
 <style>
-  .site-footer {
-    border-top: 1px solid var(--color-border);
-    background: var(--bg-primary);
+  .site-footer { padding-block: clamp(80px, 12vw, 160px) 48px; }
+  .section-title {
+    margin: 0;
+    max-width: 11.6em;
+    text-wrap: balance;
   }
-  .footer-inner {
+  .section-title:lang(zh) { max-width: none; }
+  .site-nav {
+    border-top: 1px solid var(--text-primary);
+    margin-top: 56px;
+    padding-top: 28px;
+    gap: 16px 32px;
+  }
+  .credits {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
-    gap: clamp(32px, 5vw, 64px);
-    padding-block: clamp(32px, 4vw, 44px);
+    gap: 12px;
+    margin-top: 48px;
+    font: 400 .75rem/1.7 var(--font-mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
   }
-  .footer-primary,
-  .footer-secondary { display: grid; gap: 12px; }
-  .footer-secondary { justify-items: end; text-align: end; }
-  .footer-tagline { font-family: var(--font-title); font-size: 0.95rem; font-weight: 600; color: var(--color-main); letter-spacing: 0.02em; }
-  .copy,
-  .icp-info { color: var(--color-faint); font-family: var(--font-mono); font-size: 0.75rem; }
-  .icp-info a:hover { color: var(--color-theme); }
-  .locale-list { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px 18px; }
-  .locale-list :global(a) {
-    display: inline-flex;
-    min-height: 32px;
-    align-items: center;
-    color: var(--color-muted);
-    font-family: var(--font-mono);
-    font-size: 0.78rem;
-  }
-  .locale-list :global(a:hover) { color: var(--color-theme); }
-  @media (max-width: 720px) {
-    .footer-inner { flex-direction: column; gap: 28px; padding-block: 32px; }
-    .footer-secondary { justify-items: start; text-align: start; }
-    .locale-list { justify-content: flex-start; }
+  .credits a:hover { color: var(--accent); }
+  @media (max-width: 640px) {
+    .site-nav { gap: 0 20px; margin-top: 36px; padding-top: 20px; }
+    .credits { margin-top: 32px; }
   }
 </style>

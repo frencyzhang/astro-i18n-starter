@@ -1,0 +1,38 @@
+---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import type { Lang } from "@/i18n";
+
+interface Props {
+  locale: Lang;
+  kind: "categories" | "tags";
+  counts: Map<string, number>;
+  unit?: string;
+}
+
+const { locale, kind, counts, unit } = Astro.props;
+const topics = [...counts].sort((a, b) => b[1] - a[1]);
+---
+
+<ul class="topics-list">
+  {topics.map(([name, count]) => (
+    <li>
+      <a href={getRelativeLocaleUrl(locale, `/${kind}/${name}/`)}>
+        {name} <span>{count}{unit && ` ${locale === "en" && count === 1 ? "post" : unit}`}</span>
+      </a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  .topics-list { display: flex; flex-wrap: wrap; gap: 12px; }
+  a {
+    display: block;
+    font-size: .9375rem;
+    line-height: 1.5;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    background: color-mix(in srgb, var(--bg-surface) 70%, transparent);
+  }
+  a:is(:hover, :focus-visible) { color: var(--accent); border-color: currentColor; }
+  span { margin-inline-start: 6px; font: .75rem/1.5 var(--font-mono); color: var(--text-muted); }
+</style>

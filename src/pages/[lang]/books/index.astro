@@ -37,7 +37,7 @@ const number = (n: number) => String(n).padStart(2, "0");
 const openLabel = t({ en: "Open notes", "zh-cn": "翻开笔记" });
 ---
 
-<Layout {title} {description}>
+<Layout {title} {description} showHomeLink={false}>
   <div class="reading-room" data-open-label={openLabel}>
     <header class="shelf-header l-content">
       <h1>{title}</h1>

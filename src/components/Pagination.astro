@@ -134,7 +134,7 @@ const pagesText = t({
     align-items: center;
     gap: 0.25rem;
     padding: 0.5rem 1rem;
-    border-radius: 6px;
+    border: 1px solid var(--border);
     background: color-mix(in srgb, var(--color-main) 5%, transparent);
     color: var(--color-main);
     text-decoration: none;
@@ -155,6 +155,8 @@ const pagesText = t({
 
   .pagination-pages {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
     gap: 0.25rem;
   }
 
@@ -165,7 +167,7 @@ const pagesText = t({
     min-width: 2.5rem;
     height: 2.5rem;
     padding: 0.25rem 0.5rem;
-    border-radius: 6px;
+    border: 1px solid var(--border);
     background: color-mix(in srgb, var(--color-main) 5%, transparent);
     color: var(--color-main);
     text-decoration: none;
@@ -180,8 +182,8 @@ const pagesText = t({
   }
 
   .page-number.active {
-    background: var(--color-theme);
-    color: #fff;
+    background: var(--text-primary);
+    color: var(--bg-primary);
   }
 
   @media (max-width: 640px) {

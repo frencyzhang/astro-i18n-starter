@@ -102,8 +102,8 @@ export const getStaticPaths = () =>
           placeholder={placeholder}
           required></textarea>
         <button type="submit">
-          <span class="material-icons-sharp" aria-hidden="true">send</span>
           <span class="button-label">{askButton}</span>
+          <span aria-hidden="true">→</span>
         </button>
       </div>
     </form>
@@ -112,7 +112,6 @@ export const getStaticPaths = () =>
 
     <section class="answer-panel" aria-labelledby="answer-title">
       <h2 id="answer-title">
-        <span class="material-icons-sharp" aria-hidden="true">psychology</span>
         {answerTitle}
       </h2>
       <div class="answer-content empty">{emptyAnswer}</div>
@@ -120,7 +119,6 @@ export const getStaticPaths = () =>
 
     <section class="sources-panel" aria-labelledby="sources-title">
       <h2 id="sources-title">
-        <span class="material-icons-sharp" aria-hidden="true">article</span>
         {sourcesTitle}
       </h2>
       <ul class="sources-list" data-empty-text={emptySources}>
@@ -245,7 +243,7 @@ export const getStaticPaths = () =>
     display: grid;
     gap: var(--sp-s);
     width: 100%;
-    max-width: 1000px;
+    max-width: var(--reading);
     margin-block-start: var(--sp-m);
   }
 
@@ -270,11 +268,10 @@ export const getStaticPaths = () =>
     width: 100%;
     min-height: 9rem;
     resize: vertical;
-    border: 2px solid color-mix(in srgb, var(--color-main) 18%, transparent);
-    border-radius: 8px;
+    border: 1px solid var(--border-strong);
     padding: 1rem;
     color: var(--color-main);
-    background: color-mix(in srgb, var(--color-base) 96%, var(--color-main));
+    background: var(--bg-surface);
     font: inherit;
   }
 
@@ -290,17 +287,16 @@ export const getStaticPaths = () =>
     gap: 0.45rem;
     min-width: 7.5rem;
     border: 0;
-    border-radius: 8px;
     padding-inline: 1.1rem;
     color: var(--color-base);
-    background: var(--color-theme);
+    background: var(--text-primary);
     font: inherit;
     font-weight: 800;
     cursor: pointer;
   }
 
   button:hover {
-    filter: brightness(1.08);
+    background: var(--accent);
   }
 
   button:disabled {
@@ -319,10 +315,9 @@ export const getStaticPaths = () =>
 
   .answer-panel,
   .sources-panel {
-    border: 2px solid color-mix(in srgb, var(--color-main) 12%, transparent);
-    border-radius: 8px;
-    padding: var(--sp-s);
-    background: color-mix(in srgb, var(--color-base) 92%, var(--color-main));
+    border-top: 1px solid var(--text-primary);
+    padding-block: 24px;
+    overflow-wrap: anywhere;
   }
 
   h2 {
@@ -380,8 +375,5 @@ export const getStaticPaths = () =>
       min-height: 3rem;
       width: 100%;
     }
-
-    .answer-panel,
-    .sources-panel { padding: 18px; }
   }
 </style>

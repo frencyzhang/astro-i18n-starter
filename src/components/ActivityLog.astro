@@ -1,0 +1,156 @@
+---
+import { getRelativeLocaleUrl } from "astro:i18n";
+import TopicLinks from "@/components/TopicLinks.astro";
+import type { CollectionEntry } from "astro:content";
+import { useTranslations, type Lang } from "@/i18n";
+
+type Post = CollectionEntry<"blog">;
+interface Props {
+  locale: Lang;
+  posts: Post[];
+}
+
+const { locale, posts } = Astro.props;
+const t = useTranslations(locale);
+const oldest = posts.at(-1)?.data.date;
+const categories = new Map<string, number>();
+const months = new Map<string, { label: string; days: Post[][] }>();
+const monthFormat = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
+
+// Keep the newest post first within each day, even though months run oldest first.
+for (const post of posts) {
+  const { date, categories: [category] = [] } = post.data;
+  if (category) categories.set(category, (categories.get(category) ?? 0) + 1);
+
+  const key = date.toISOString().slice(0, 7);
+  let month = months.get(key);
+  if (!month) {
+    const length = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+    month = { label: monthFormat.format(date), days: Array.from({ length }, () => []) };
+    months.set(key, month);
+  }
+  month.days[date.getUTCDate() - 1].push(post);
+}
+---
+
+{oldest && (
+  <section class="activity-log" aria-label={t({ en: "Publishing calendar", "zh-cn": "更新日历" })}>
+    <div class="log-header label">
+      <div>
+        {t({ en: "Publishing log", "zh-cn": "更新记录" })}{" "}
+        <span class="muted">· {t({
+          en: `${posts.length} ${posts.length === 1 ? "post" : "posts"} since ${oldest.toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" })}`,
+          "zh-cn": `${oldest.toISOString().slice(0, 10).replaceAll("-", "/")} 以来 ${posts.length} 篇`,
+        })}</span>
+      </div>
+      <a href={getRelativeLocaleUrl(locale, "/blog/")}>{t({ en: "All posts", "zh-cn": "查看全部" })} →</a>
+    </div>
+
+    {categories.size > 0 && (
+      <div class="categories">
+        <TopicLinks {locale} kind="categories" counts={categories} />
+      </div>
+    )}
+
+    {[...months.values()].reverse().map(({ label, days }) => (
+      <div class="month">
+        <span class="label muted">{label}</span>
+        <div class="days" style={`--days: ${days.length}`}>
+          {days.map((entries, index) => {
+            if (!entries.length) return <span aria-hidden="true"></span>;
+            const slug = entries[0].id.split("/").slice(1).join("/");
+            const titles = entries.map((entry) => entry.data.title).join(" / ");
+            return (
+              <a
+                class:list={[{ multiple: entries.length > 1 }]}
+                href={getRelativeLocaleUrl(locale, `/blog/${slug}/`)}
+                aria-label={`${label} ${index + 1} · ${titles}`}
+              ></a>
+            );
+          })}
+        </div>
+      </div>
+    ))}
+    <p class="label preview" aria-live="polite"></p>
+  </section>
+)}
+
+<script>
+  for (const log of document.querySelectorAll(".activity-log")) {
+    const preview = log.querySelector(".preview")!;
+    const showPreview = () => {
+      const active = log.querySelector(".days a:hover") ?? log.querySelector(".days a:focus");
+      preview.textContent = active?.getAttribute("aria-label") ?? "";
+    };
+    for (const link of log.querySelectorAll(".days a")) {
+      for (const event of ["mouseenter", "mouseleave", "focus", "blur"]) {
+        link.addEventListener(event, showPreview);
+      }
+    }
+  }
+</script>
+
+<style>
+  .activity-log {
+    padding-block: 32px 24px;
+    border-top: 1px solid var(--text-primary);
+  }
+  .label {
+    font: 400 12px/1.7 var(--font-mono);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+  }
+  .label:lang(zh) { letter-spacing: .12em; }
+  .muted { color: var(--text-muted); }
+  .log-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 16px;
+  }
+  .log-header a { border-bottom: 1px solid transparent; }
+  .log-header a:hover { color: var(--accent); border-color: currentColor; }
+  .categories { margin-top: 28px; }
+  .month {
+    margin-top: 36px;
+    display: grid;
+    grid-template-columns: 48px 1fr;
+    align-items: center;
+    gap: 12px;
+  }
+  .month + .month { margin-top: 8px; }
+  .days {
+    --single: #c9a58c;
+    --multiple: #6b4a35;
+    display: grid;
+    grid-template-columns: repeat(var(--days), 1fr);
+    gap: 4px;
+  }
+  :global(html.dark) .days { --single: #a57c63; --multiple: #eac5aa; }
+  .days > * { aspect-ratio: 1; background: var(--bg-muted); }
+  .days a {
+    background: var(--single);
+    transition: transform .2s, background-color .2s;
+  }
+  .days .multiple { background: var(--multiple); }
+  .days a:is(:hover, :focus-visible) {
+    z-index: 1;
+    transform: scale(1.35);
+    background: var(--accent);
+  }
+  .preview {
+    min-height: 1.7em;
+    margin-top: 16px;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
+    letter-spacing: .04em;
+    text-transform: none;
+  }
+  @media (max-width: 640px) {
+    .log-header a { display: flex; align-items: center; min-height: 44px; }
+    .month { grid-template-columns: 32px 1fr; align-items: start; gap: 8px; }
+    .month .label { padding-top: 4px; }
+    .days { grid-template-columns: repeat(8, 1fr); }
+  }
+</style>

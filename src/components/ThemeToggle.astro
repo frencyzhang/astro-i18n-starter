@@ -2,64 +2,49 @@
 import { useTranslations, type Lang } from "@/i18n";
 
 const t = useTranslations(Astro.currentLocale as Lang);
-const label = t({
-  en: "Toggle color theme",
-  "zh-cn": "切换颜色主题",
-  ja: "カラーテーマを切り替える",
-  ar: "تبديل سمة اللون",
-});
+const label = t({ en: "Toggle color theme", "zh-cn": "切换颜色主题" });
 ---
 
 <button class="theme-toggle" type="button" aria-label={label} title={label} data-theme-toggle>
-  <span class="material-icons-sharp theme-light" aria-hidden="true">light_mode</span>
-  <span class="material-icons-sharp theme-dark" aria-hidden="true">dark_mode</span>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="6" />
+    <path d="M12 6a6 6 0 0 0 0 12z" fill="currentColor" />
+    <path d="M12 1v2m0 18v2M1 12h2m18 0h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5m0-15.6-1.5 1.5M5.7 18.3l-1.5 1.5" />
+  </svg>
 </button>
 
-<script is:inline>
-  document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const root = document.documentElement;
-      const current = root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-      const next = current === "dark" ? "light" : "dark";
-      root.dataset.theme = next;
-      if (next === "dark") {
-        root.classList.add("dark");
-      } else {
-        root.classList.remove("dark");
-      }
-      localStorage.setItem("theme", next);
-    });
+<script>
+  document.querySelector("[data-theme-toggle]")?.addEventListener("click", () => {
+    const root = document.documentElement;
+    const dark = root.classList.toggle("dark");
+    root.dataset.theme = dark ? "dark" : "light";
+    try {
+      localStorage.setItem("theme", root.dataset.theme);
+    } catch { /* Storage is optional in private browsing. */ }
   });
 </script>
 
 <style>
   .theme-toggle {
-    display: inline-grid;
+    display: grid;
+    place-items: center;
     width: 40px;
     height: 40px;
-    place-items: center;
-    border: 1px solid var(--border);
-    border-radius: 9999px;
-    color: var(--text-secondary);
-    background: var(--bg-surface);
-    cursor: pointer;
-    transition: all 0.2s ease;
+    background: var(--text-primary);
+    color: var(--bg-primary);
+    border-radius: 50%;
   }
-
-  .theme-toggle:hover {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: var(--accent-subtle);
+  .theme-toggle:hover { background: var(--accent); }
+  @media (min-width: 721px) {
+    .theme-toggle {
+      position: fixed;
+      z-index: 40;
+      bottom: 24px;
+      left: min(24px, 3.8vw - 20px);
+    }
   }
-
-  .theme-light { display: none; }
-  :global(:root[data-theme="dark"]) .theme-light,
-  :global(html.dark) .theme-light { display: inline-block; }
-  :global(:root[data-theme="dark"]) .theme-dark,
-  :global(html.dark) .theme-dark { display: none; }
-
-  @media (prefers-color-scheme: dark) {
-    :global(:root:not([data-theme="light"]):not(.light)) .theme-light { display: inline-block; }
-    :global(:root:not([data-theme="light"]):not(.light)) .theme-dark { display: none; }
+  @media (max-width: 720px) {
+    .theme-toggle { background: transparent; color: var(--text-primary); }
+    .theme-toggle:hover { color: var(--bg-primary); }
   }
 </style>

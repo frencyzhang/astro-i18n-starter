@@ -1,10 +1,12 @@
 ---
-import Base from "@/layouts/Base.astro";
+import type { ImageMetadata } from "astro";
 import { Image } from "astro:assets";
-import AvatarImage from "@/assets/about-avatar.png";
-import { type Lang } from "@/i18n";
 import { getRelativeLocaleUrl } from "astro:i18n";
+import AvatarImage from "@/assets/about-avatar.png";
+import Comments from "@/components/Comments.astro";
 import { GITHUB_ACCOUNT, GITHUB_URL } from "@/consts";
+import type { Lang } from "@/i18n";
+import Base from "@/layouts/Base.astro";
 
 interface Props {
   title: string;
@@ -12,214 +14,188 @@ interface Props {
   pubDate: Date;
   category?: string;
   tags?: string[];
-  cover?: any;
+  cover?: ImageMetadata;
   headings?: { depth: number; slug: string; text: string }[];
   readingTime?: string;
 }
 
-const {
-  title,
-  description,
-  pubDate,
-  category,
-  tags,
-  cover,
-  headings = [],
-  readingTime,
-} = Astro.props;
-
+const { title, description, pubDate, category, tags, cover, headings = [], readingTime } = Astro.props;
 const locale = Astro.currentLocale as Lang;
 const isEn = locale === "en";
-
-const dateLabel = new Intl.DateTimeFormat(locale, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(pubDate);
-
-const filteredHeadings = headings.filter((h) => h.depth >= 2 && h.depth <= 3);
-import Comments from "@/components/Comments.astro";
+const dateLabel = new Intl.DateTimeFormat(locale, {
+  year: "numeric", month: "short", day: "numeric", timeZone: "UTC",
+}).format(pubDate);
+const sections = headings.filter((h) => h.depth === 2 || h.depth === 3);
+const tocLabel = isEn ? "Table of contents" : "文章目录";
 ---
 
-<Base {title} {description} isArticle={true}>
-  <div class="mx-auto max-w-[740px] py-4 sm:py-6 xl:max-w-[1080px]">
-    <div class="grid grid-cols-1 gap-12 xl:grid-cols-[minmax(0,740px)_250px]">
-      
-      <!-- Left main reading column (740px golden reading width) -->
-      <div class="min-w-0">
-        <!-- 1. Top Meta Row -->
-        <div class="mb-3.5 flex flex-wrap items-center gap-2.5 font-mono-tabular text-[13.5px] text-[var(--text-muted)]">
-          <a href={getRelativeLocaleUrl(locale, "/blog")} class="inline-flex items-center gap-1 text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors">
-            <span>←</span>
-            <span>{isEn ? "Blog" : "返回博客"}</span>
-          </a>
-          <span class="text-[var(--border-strong)]">/</span>
-          <time datetime={pubDate.toISOString()} class="flex items-center gap-1.5">
-            <span>{dateLabel}</span>
-          </time>
-          {category && (
-            <>
-              <span class="text-[var(--border-strong)]">·</span>
-              <a href={getRelativeLocaleUrl(locale, `/categories/${category}/`)} class="text-[var(--accent)] hover:underline">
-                #{category}
-              </a>
-            </>
-          )}
-          {readingTime && (
-            <>
-              <span class="text-[var(--border-strong)]">·</span>
-              <span>{readingTime}</span>
-            </>
-          )}
-        </div>
-
-        <!-- 2. H1 Title -->
-        <h1 class:list={[
-          "mb-6 text-[27px] sm:text-[34px] font-bold leading-[1.38] text-[var(--text-primary)]",
-          "font-sans tracking-tight"
-        ]}>
-          {title}
-        </h1>
-
-        <!-- 3. Abstract Callout Box -->
-        {description && (
-          <blockquote class="mb-8 rounded-r-md border-l-[3px] border-[var(--accent)] bg-[var(--bg-muted)] px-5 py-4 text-[15.5px] leading-[1.78] text-[var(--text-secondary)]">
-            {description}
-          </blockquote>
-        )}
-
-        <!-- Mobile Collapsible Table of Contents (< 1280px) -->
-        {filteredHeadings.length > 0 && (
-          <details class="xl:hidden mb-8 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] p-3.5 text-sm">
-            <summary class="cursor-pointer font-medium text-[var(--text-primary)] flex items-center justify-between list-none">
-              <span class="flex items-center gap-2">
-                <span class="material-icons-sharp text-[1.1em] text-[var(--accent)]">toc</span>
-                <span>{isEn ? "Table of Contents" : "文章目录"}</span>
-              </span>
-              <span class="text-xs text-[var(--text-muted)] font-mono-tabular">({filteredHeadings.length})</span>
-            </summary>
-            <ul class="mt-3 space-y-2 border-t border-[var(--border)] pt-3 text-[14px] text-[var(--text-secondary)]">
-              {filteredHeadings.map((h) => (
-                <li class={h.depth === 3 ? "pl-3 text-[13px] text-[var(--text-muted)]" : ""}>
-                  <a href={`#${h.slug}`} class="block hover:text-[var(--accent)] transition-colors line-clamp-1">
-                    {h.text}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-
-        <!-- 4. 16:9 Cover Image -->
-        {cover && (
-          <figure class="my-8 overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--bg-muted)]">
-            <Image
-              src={cover}
-              alt={title}
-              width={1200}
-              height={675}
-              loading="eager"
-              fetchpriority="high"
-              class="aspect-[16/9] w-full object-cover"
-            />
-          </figure>
-        )}
-
-        <!-- 5. MDX Article Body -->
-        <article class="prose-custom max-w-none text-[var(--text-primary)]">
-          <slot />
-        </article>
-
-        <!-- Tags List -->
-        {tags && tags.length > 0 && (
-          <div class="mt-10 pt-6 border-t border-[var(--border)] flex flex-wrap items-center gap-2 font-mono-tabular text-xs">
-            <span class="text-[var(--text-muted)]">{isEn ? "Tags:" : "标签："}</span>
-            {tags.map((tag) => (
-              <a
-                href={getRelativeLocaleUrl(locale, `/tags/${tag}/`)}
-                class="rounded bg-[var(--bg-muted)] px-2.5 py-1 text-[var(--text-secondary)] hover:bg-[var(--accent-subtle)] hover:text-[var(--accent)] transition-colors"
-              >
-                #{tag}
-              </a>
-            ))}
-          </div>
-        )}
-
-        <Comments lang={locale} />
-
-        <!-- Author Signature Card -->
-        <div class="mt-12 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--bg-surface)] p-6">
-          <div class="flex items-center gap-4">
-            <Image
-              src={AvatarImage}
-              alt="Frency"
-              width={56}
-              height={56}
-              class="h-14 w-14 rounded-full border border-[var(--border)] object-cover flex-shrink-0"
-            />
-            <div class="flex-1 min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <h3 class="text-base font-bold text-[var(--text-primary)]">{isEn ? "Frency" : "晓风"}</h3>
-                <span class="text-xs font-mono-tabular text-[var(--text-muted)]">· @{GITHUB_ACCOUNT}</span>
-              </div>
-              <p class="mt-1 text-sm text-[var(--text-secondary)]">
-                {isEn
-                  ? "Backend engineer, building indie SaaS tools and digital gardens in public."
-                  : "后端工程师，独立开发者。在这里记录技术探索、出海心得与生活切片。"}
-              </p>
-            </div>
-          </div>
-          <div class="mt-4 pt-3 border-t border-[var(--border)] flex items-center justify-between text-xs font-mono-tabular text-[var(--text-muted)]">
-            <div class="flex items-center gap-3">
-              <a href={`/${locale}/rss.xml`} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">RSS</a>
-              <span>·</span>
-              <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" class="hover:text-[var(--accent)] transition-colors">GitHub</a>
-              <span>·</span>
-              <a href={getRelativeLocaleUrl(locale, "/about")} class="hover:text-[var(--accent)] transition-colors">{isEn ? "About" : "关于我"}</a>
-            </div>
-            <a href={getRelativeLocaleUrl(locale, "/ask")} class="text-[var(--accent)] font-semibold hover:underline">
-              {isEn ? "Ask me anything →" : "向我提问 (AI) →"}
-            </a>
-          </div>
-        </div>
-
+<Base {title} {description} isArticle>
+  <div class="post-layout">
+    <header class="post-header">
+      <div class="post-meta">
+        <a href={getRelativeLocaleUrl(locale, "/blog/")}>← {isEn ? "Back to blog" : "返回博客"}</a>
+        <time datetime={pubDate.toISOString()}>{dateLabel}</time>
+        {category && <span><a href={getRelativeLocaleUrl(locale, `/categories/${category}/`)}>#{category}</a></span>}
+        {readingTime && <span>{readingTime}</span>}
       </div>
+      <h1 class="page-title">{title}</h1>
+      {description && <p class="post-summary">{description}</p>}
 
-      <!-- Right Sticky TOC Column (>= 1280px) -->
-      <aside class="hidden xl:block">
-        <div class="sticky top-24 border-l border-[var(--border)] pl-5">
-          <h4 class="mb-3 font-mono-tabular text-[12.5px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-            {isEn ? "On This Page" : "本页目录"}
-          </h4>
-          {filteredHeadings.length > 0 ? (
-            <ul class="space-y-2.5 text-[13.5px] text-[var(--text-secondary)] max-h-[calc(100vh-140px)] overflow-y-auto pr-2">
-              {filteredHeadings.map((h) => (
-                <li class={h.depth === 3 ? "pl-3 text-[13px] text-[var(--text-muted)]" : ""}>
-                  <a
-                    href={`#${h.slug}`}
-                    class="block hover:text-[var(--accent)] transition-colors line-clamp-1"
-                    title={h.text}
-                  >
-                    {h.text}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p class="text-xs text-[var(--text-muted)]">{isEn ? "No subheadings" : "暂无小节"}</p>
-          )}
+      {sections.length > 0 && (
+        <details class="post-outline">
+          <summary>{tocLabel} ({sections.length})</summary>
+          <ul>
+            {sections.map(({ depth, slug, text }) => (
+              <li class:list={[{ nested: depth === 3 }]}><a href={`#${slug}`}>{text}</a></li>
+            ))}
+          </ul>
+        </details>
+      )}
+
+      {cover && (
+        <figure>
+          <Image
+            src={cover}
+            alt={title}
+            width={1200}
+            height={675}
+            loading="eager"
+            fetchpriority="high"
+            class="aspect-[16/9] w-full object-cover"
+          />
+        </figure>
+      )}
+    </header>
+
+    <article class="prose-custom">
+      <slot />
+    </article>
+
+    {sections.length > 0 && (
+      <nav class="post-outline side-outline" aria-label={tocLabel}>
+        <h2>{isEn ? "On this page" : "本页目录"}</h2>
+        <ul>
+          {sections.map(({ depth, slug, text }) => (
+            <li class:list={[{ nested: depth === 3 }]}><a href={`#${slug}`}>{text}</a></li>
+          ))}
+        </ul>
+      </nav>
+    )}
+
+    <div class="post-end">
+      {tags && tags.length > 0 && (
+        <nav class="post-tags" aria-label={isEn ? "Tags" : "标签"}>
+          {tags.map((tag) => (
+            <a href={getRelativeLocaleUrl(locale, `/tags/${tag}/`)}>#{tag}</a>
+          ))}
+        </nav>
+      )}
+
+      <Comments lang={locale} />
+
+      <section class="post-author">
+        <div class="flex items-start gap-4">
+          <Image src={AvatarImage} alt="" width={144} height={144} class="h-16 w-16 shrink-0 object-cover grayscale sm:h-20 sm:w-20" />
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-baseline gap-x-3">
+              <h2 class="text-xl font-semibold">{isEn ? "Frency" : "晓风"}</h2>
+              <a class="font-mono text-xs text-text-muted" href={GITHUB_URL}>@{GITHUB_ACCOUNT}</a>
+            </div>
+            <p class="mt-1 text-[15px]">
+              {isEn
+                ? "Backend engineer, building indie SaaS tools and digital gardens in public."
+                : "后端工程师，独立开发者。在这里记录技术探索、出海心得与生活切片。"}
+            </p>
+          </div>
         </div>
-      </aside>
-
+        <div class="mt-5 flex flex-wrap gap-x-6 gap-y-3 font-mono text-sm">
+          <a href={`/${locale}/rss.xml`} target="_blank" rel="noopener noreferrer">RSS ↗</a>
+          <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          <a href={getRelativeLocaleUrl(locale, "/about/")}>{isEn ? "About" : "关于我"} →</a>
+          <a href={getRelativeLocaleUrl(locale, "/ask/")}>{isEn ? "Ask me anything" : "向我提问 (AI)"} →</a>
+        </div>
+      </section>
     </div>
   </div>
 </Base>
 
+<style>
+  .post-layout {
+    display: grid;
+    grid-template-columns: minmax(0, var(--reading));
+    overflow-wrap: anywhere;
+  }
+  .post-layout > * { min-width: 0; }
+  .post-header { margin-bottom: 28px; }
+  .post-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 .35em;
+    font-size: clamp(1.0625rem, 1.5vw, 1.125rem);
+    line-height: 1.9;
+    letter-spacing: .02em;
+  }
+  .post-meta span::before { content: "·"; margin-inline-end: .35em; }
+  .post-meta time { font-family: inherit; }
+  .post-meta time::before { content: "/"; margin-inline-end: .35em; }
+  .post-meta a { color: var(--accent); text-decoration: underline; text-underline-offset: .3em; text-decoration-color: var(--border); }
+  .post-meta a:hover { text-decoration-color: currentColor; }
+  .post-header h1 { margin-top: 24px; text-wrap: balance; line-height: 1.08; }
+  .post-summary {
+    margin-top: 32px;
+    padding: 4px 0 4px 24px;
+    border-inline-start: 2px solid var(--accent);
+    font-size: clamp(1.125rem, 2vw, 1.25rem);
+    line-height: 1.9;
+    letter-spacing: .02em;
+  }
+  .post-header figure { margin-top: 28px; border: 1px solid var(--border); }
+  details.post-outline { margin-top: 32px; border-block: 1px solid var(--border); }
+  .post-outline summary, .post-outline h2 {
+    padding-block: 12px;
+    font: 400 .75rem/1.9 var(--font-mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .post-outline summary { cursor: pointer; }
+  .post-outline ul { padding-bottom: 12px; }
+  .post-outline a { display: block; padding-block: .45em; font-size: .9375rem; color: var(--text-secondary); }
+  .post-outline .nested { padding-inline-start: 1em; }
+  .post-outline .nested a { color: var(--text-muted); }
+  .side-outline { display: none; }
+  .post-end { margin-top: 48px; }
+  .post-tags { display: flex; flex-wrap: wrap; gap: 12px 20px; font: .9rem/1.6 var(--font-mono); color: var(--accent); }
+  .post-author { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--text-primary); }
+  .post-outline a:hover, .post-end a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: .25em; }
+
+  @media (min-width: 1280px) {
+    .post-layout { grid-template-columns: var(--reading) minmax(0, 320px); column-gap: min(6vw, 100px); }
+    .post-layout > :not(.side-outline) { grid-column: 1; }
+    .side-outline {
+      display: block;
+      grid-area: 2 / 2;
+      align-self: start;
+      position: sticky;
+      top: 2rem;
+      max-height: calc(100vh - 4rem);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      border-top: 1px solid var(--text-primary);
+      padding-inline-end: 8px;
+    }
+    .side-outline a { font-size: .875rem; }
+  }
+</style>
+
 <script>
-  import mediumZoom from 'medium-zoom';
+  import mediumZoom from "medium-zoom";
   const initZoom = () => {
-    const isDark = document.documentElement.dataset.theme === 'dark' || document.documentElement.classList.contains('dark');
-    mediumZoom('.prose-custom img, .article-shell img', {
+    mediumZoom(".prose-custom img", {
       margin: 24,
-      background: isDark ? 'rgba(20, 20, 19, 0.94)' : 'rgba(255, 255, 255, 0.94)',
+      background: "color-mix(in srgb, var(--bg-primary) 94%, transparent)",
     });
   };
   initZoom();
-  document.addEventListener('astro:page-load', initZoom);
+  document.addEventListener("astro:page-load", initZoom);
 </script>

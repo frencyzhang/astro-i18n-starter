@@ -120,7 +120,7 @@ import Comments from "@/components/Comments.astro";
 
   <div class="book-detail-footer">
     <a href={getRelativeLocaleUrl(locale, "/books")} class="back-link">
-      <span class="material-icons-sharp">arrow_back</span>
+      <span aria-hidden="true">←</span>
       {t({ en: "Back to Reading Notes", "zh-cn": "返回读书笔记列表", ja: "読書ノート一覧に戻る", ar: "العودة إلى ملاحظات القراءة" })}
     </a>
   </div>
@@ -185,7 +185,7 @@ import Comments from "@/components/Comments.astro";
 
   .status-recommended {
     background: var(--accent);
-    color: #fff;
+    color: var(--bg-primary);
   }
 
   .status-reading {
