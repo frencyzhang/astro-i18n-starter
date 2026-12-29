@@ -4,6 +4,7 @@
 import { getRelativeLocaleUrl } from "astro:i18n";
 import Footer from "@/components/Footer.astro";
 import Header from "@/components/Header.astro";
+import SiteMotion from "@/components/SiteMotion.astro";
 import BackToTop from "@/components/BackToTop.astro";
 import LocaleHtmlHead from "@/components/i18n/LocaleHtmlHead.astro";
 
@@ -18,6 +19,7 @@ interface Props {
   frontmatter?: undefined;
   isArticle?: boolean;
   isHome?: boolean;
+  fullBleed?: boolean;
   showHomeLink?: boolean;
 }
 
@@ -26,7 +28,8 @@ const {
   description,
   isArticle = false,
   isHome = false,
-  showHomeLink = !isHome,
+  fullBleed = false,
+  showHomeLink = !isHome && !fullBleed,
 } = Astro.props.frontmatter || Astro.props;
 
 const locale = Astro.currentLocale as Lang;
@@ -86,7 +89,7 @@ const ogImageUrl = new URL("/ogp.png", siteOrigin);
       (() => {
         let saved;
         try { saved = localStorage.getItem("theme"); } catch { /* Storage is optional. */ }
-        const dark = saved !== "light";
+        const dark = saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
         document.documentElement.classList.toggle("dark", dark);
       })();
@@ -115,10 +118,11 @@ const ogImageUrl = new URL("/ogp.png", siteOrigin);
     <LocaleHtmlHead />
   </head>
 
-  <body>
+  <body id="top">
+    <div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
     <Header />
 
-    <main class:list={["l-main", isHome ? "is-home" : isArticle ? "l-content-article" : "l-content"]}>
+    <main class:list={["l-main", isHome ? "is-home" : fullBleed ? "full-bleed" : isArticle ? "l-content-article" : "l-content"]}>
       {showHomeLink && (
         <a class="home-link" href={getRelativeLocaleUrl(locale, "/")}>
           ← {t({ en: "Home", "zh-cn": "首页" })}
@@ -129,15 +133,22 @@ const ogImageUrl = new URL("/ogp.png", siteOrigin);
 
     <Footer />
     <BackToTop />
+    <SiteMotion />
 
     <script>
+      // Keep initial fragment navigation instant while web fonts change the layout.
+      if (import.meta.env.PROD) {
+        window.addEventListener("load", async () => {
+          await document.fonts.ready;
+          document.documentElement.style.scrollBehavior = "smooth";
+        }, { once: true });
+      }
+
       document.querySelectorAll<HTMLAnchorElement>("a[data-language]").forEach((link) => {
         link.addEventListener("click", () => {
           try { localStorage.selectedLang = link.lang; } catch { /* The link works without storage. */ }
         });
       });
     </script>
-
-    { import.meta.env.DEV && <style>:root { scroll-behavior: auto }</style> }
   </body>
 </html>

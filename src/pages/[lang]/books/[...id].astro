@@ -1,336 +1,240 @@
 ---
-import Layout from "@/layouts/Article.astro";
-import { getCollection, render } from "astro:content";
 import { Image } from "astro:assets";
-import { useTranslations, type Lang } from "@/i18n";
+import { getCollection, render, type CollectionEntry } from "astro:content";
 import { getRelativeLocaleUrl } from "astro:i18n";
+import Comments from "@/components/Comments.astro";
+import ReadingAuthor from "@/components/ReadingAuthor.astro";
+import ReadingBody from "@/components/ReadingBody.astro";
+import ReadingNav from "@/components/ReadingNav.astro";
+import { localeParams, useTranslations, type Lang } from "@/i18n";
+import Layout from "@/layouts/Base.astro";
+import { getShelfDesign, shelfTopics } from "@/utils/bookShelf";
 
 export async function getStaticPaths() {
   const books = await getCollection("books");
-
-  return books.map((book) => {
-    const [lang, ...id] = book.id.split("/");
-    return {
-      params: { lang, id: id.join("/") || undefined },
-      props: book,
-    };
+  return localeParams.flatMap(({ params: { lang } }) => {
+    const sorted = books
+      .filter(book => book.id.startsWith(lang + "/"))
+      .sort((a, b) => getShelfDesign(a).order - getShelfDesign(b).order || b.data.date.valueOf() - a.data.date.valueOf());
+    const link = (book?: CollectionEntry<"books">) => book && ({
+      href: getRelativeLocaleUrl(lang, `/books/${book.id.slice(lang.length + 1)}/`),
+      title: book.data.title,
+    });
+    return sorted.map((book, i) => ({
+      params: { lang, id: book.id.slice(lang.length + 1) },
+      props: { book, previous: link(sorted[i - 1]), next: link(sorted[i + 1]) },
+    }));
   });
 }
 
-const { lang } = Astro.params;
-const book = Astro.props;
-const locale = lang as Lang;
+const locale = Astro.params.lang as Lang;
 const t = useTranslations(locale);
-
-const { Content } = await render(book);
-const title = book.data.title;
-const description = book.data.description;
-
-const statusLabels: Record<string, string> = {
-  recommended: t({ en: "Recommended", "zh-cn": "力荐", ja: "おすすめ", ar: "موصى به" }),
-  reading: t({ en: "Currently Reading", "zh-cn": "正在阅读", ja: "読書中", ar: "قيد القراءة" }),
-  finished: t({ en: "Finished", "zh-cn": "已读完", ja: "読了", ar: "مكتمل" }),
-  unfinished: t({ en: "Unfinished", "zh-cn": "未读完", ja: "未読了", ar: "غير مكتمل" }),
+const { book, previous, next } = Astro.props;
+const { Content, headings } = await render(book);
+const { title, description, date, author, rating, status, tags, cover } = book.data;
+const { topic } = getShelfDesign(book);
+const statusLabels = {
+  recommended: t({ en: "Recommended", "zh-cn": "力荐" }),
+  reading: t({ en: "Currently reading", "zh-cn": "正在阅读" }),
+  finished: t({ en: "Finished", "zh-cn": "已读完" }),
+  unfinished: t({ en: "Unfinished", "zh-cn": "未读完" }),
 };
-import Comments from "@/components/Comments.astro";
 ---
 
-<Layout {title} {description}>
-  <div class="book-detail-header">
-    <div class="book-cover-stage">
-      {
-        book.data.cover && (
-          <div class="book-cover-3d overflow-hidden">
-            <Image
-              src={book.data.cover}
-              alt={book.data.title}
-              class="book-detail-cover"
-              width={320}
-              height={480}
-            />
-          </div>
-        )
-      }
-    </div>
-
-    <div class="book-detail-info">
-      <div class="book-status-row">
-        <span class:list={["book-status-pill", `status-${book.data.status}`]}>
-          {book.data.status === "recommended" && `⭐ ${statusLabels.recommended}`}
-          {book.data.status === "reading" && `📖 ${statusLabels.reading}`}
-          {book.data.status === "finished" && `✓ ${statusLabels.finished}`}
-          {book.data.status === "unfinished" && `⏸ ${statusLabels.unfinished}`}
-        </span>
-        {
-          book.data.rating && (
-            <span class="book-rating-pill">
-              ★ {book.data.rating.toFixed(1)} / 5.0
-            </span>
-          )
-        }
-      </div>
-
-      <h1 class="book-title">{title}</h1>
-
-      {
-        book.data.author && (
-          <p class="book-author">
-            <span class="label">{t({ en: "Author:", "zh-cn": "作者：", ja: "著者：", ar: "المؤلف:" })}</span>
-            <span class="value">{book.data.author}</span>
-          </p>
-        )
-      }
-
-      <div class="book-meta-row">
-        <time datetime={book.data.date.toISOString()}>
-          {t({ en: "Updated:", "zh-cn": "笔记日期：", ja: "記録日：", ar: "تاريخ:" })}
-          {" "}
-          {book.data.date.toLocaleDateString(locale, {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
-        </time>
-
-        {
-          book.data.tags && book.data.tags.length > 0 && (
-            <div class="book-tags">
-              {book.data.tags.map((tag) => (
-                <span class="book-tag">#{tag}</span>
-              ))}
-            </div>
-          )
-        }
-      </div>
-
-      <div class="book-verdict">
-        <div class="verdict-title">{t({ en: "Executive Takeaway", "zh-cn": "核心感悟", ja: "要点メモ", ar: "ملخص الفكرة" })}</div>
-        <p>{description}</p>
-      </div>
-    </div>
-  </div>
-
-  <div class="notes-divider">
-    <span>{t({ en: "Reading Notes & Reflections", "zh-cn": "阅读笔记与深度思考", ja: "読書メモ・考察", ar: "الملاحظات والخواطر" })}</span>
-  </div>
-
-  <Content class="material-icons" />
-
-  <Comments lang={locale} />
-
-  <div class="book-detail-footer">
-    <a href={getRelativeLocaleUrl(locale, "/books")} class="back-link">
-      <span aria-hidden="true">←</span>
-      {t({ en: "Back to Reading Notes", "zh-cn": "返回读书笔记列表", ja: "読書ノート一覧に戻る", ar: "العودة إلى ملاحظات القراءة" })}
+<Layout {title} {description} showHomeLink={false}>
+  <header class="book-hero">
+    <a class="back mono" href={getRelativeLocaleUrl(locale, "/") + "#books"}>
+      ← {t({ en: "Reading notes", "zh-cn": "读书笔记" })}
     </a>
+    <div class:list={["book-hero-grid", { "has-cover": cover }]}>
+      {cover && (
+        <div class="tilt">
+          <div class="book3d">
+            <div class="front">
+              <Image src={cover} alt={title} width={Math.min(640, cover.width)} loading="eager" fetchpriority="high" />
+            </div>
+            <div class="pages"></div>
+            <div class="back-cover"></div>
+          </div>
+        </div>
+      )}
+      <div class="book-info">
+        <div class="book-meta mono">
+          <span class:list={["book-status", { done: status === "finished" }]}>{statusLabels[status]}</span>
+          <span>{t(shelfTopics.find(item => item.id === topic)!.label)}</span>
+          <time datetime={date.toISOString()}>{date.toISOString().slice(0, 10).replaceAll("-", ".")}</time>
+          {rating != null && <span>★ {rating.toFixed(1)} / 5.0</span>}
+        </div>
+        <h1 class="serif">{title}</h1>
+        {author && <p class="book-author">{author}</p>}
+        {tags?.length ? (
+          <div class="tags">
+            {tags.map(tag => <span class="tag mono">#{tag}</span>)}
+          </div>
+        ) : null}
+        <div class="verdict">
+          <p class="verdict-title mono">{t({ en: "Key takeaway", "zh-cn": "核心感悟" })}</p>
+          <p class="serif">{description}</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="divider mono">
+    <span>{t({ en: "Reading notes & reflections", "zh-cn": "阅读笔记与深度思考" })}</span>
   </div>
+  <ReadingBody {headings}><Content /></ReadingBody>
+  <ReadingAuthor />
+  <ReadingNav {previous} {next} />
+  <Comments lang={locale} />
+  <a class="back mono" href={getRelativeLocaleUrl(locale, "/books/")}>
+    ← {t({ en: "All reading notes", "zh-cn": "返回读书笔记列表" })}
+  </a>
 </Layout>
 
+<script>
+  const tilt = document.querySelector<HTMLElement>(".tilt");
+  if (tilt) {
+    const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+    const reset = () => {
+      for (const prop of ["--rx", "--ry", "--gx"]) tilt.style.removeProperty(prop);
+    };
+    tilt.addEventListener("pointermove", event => {
+      if (event.pointerType === "touch" || !motion.matches) return;
+      const box = tilt.getBoundingClientRect();
+      const x = (event.clientX - box.left) / box.width;
+      const y = (event.clientY - box.top) / box.height;
+      tilt.style.setProperty("--rx", `${9 - y * 18}deg`);
+      tilt.style.setProperty("--ry", `${x * 26 - 31}deg`);
+      tilt.style.setProperty("--gx", `${x * 100}%`);
+    });
+    tilt.addEventListener("pointerleave", reset);
+    tilt.addEventListener("pointercancel", reset);
+    motion.addEventListener("change", reset);
+  }
+</script>
+
 <style>
-  .book-detail-header {
-    display: grid;
-    grid-template-columns: 220px 1fr;
-    gap: 36px;
-    align-items: start;
-    padding-block: 16px 36px;
-    border-block-end: 1px solid var(--color-border);
-  }
-
-  .book-cover-stage {
-    display: flex;
-    justify-content: center;
-  }
-
-  .book-detail-cover {
-    width: 100%;
-    max-width: 220px;
-    height: auto;
-    aspect-ratio: 2 / 3;
-    object-fit: cover;
-    border-radius: 4px 8px 8px 4px;
-    box-shadow: -8px 12px 28px color-mix(in srgb, #000 35%, transparent),
-                0 2px 4px color-mix(in srgb, #000 15%, transparent);
-  }
-
-  .book-detail-info {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .book-status-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
-
-  .book-status-pill {
-    font-size: 0.8rem;
-    font-weight: 600;
-    padding: 2px 10px;
-    border-radius: var(--radius-small);
-  }
-
-  .book-rating-pill {
-    font-size: 0.8rem;
-    font-weight: 600;
-    font-family: var(--font-mono);
-    color: var(--color-theme);
-    background: var(--color-code);
-    padding: 2px 8px;
-    border-radius: var(--radius-small);
-    border: 1px solid var(--border);
-  }
-
-  .status-recommended {
-    background: var(--accent);
-    color: var(--bg-primary);
-  }
-
-  .status-reading {
-    background: #0f766e;
-    color: #fff;
-  }
-
-  .status-unfinished {
-    background: #b45309;
-    color: #fff;
-  }
-
-  .status-finished {
-    background: var(--bg-muted);
-    color: var(--text-secondary);
-    border: 1px solid var(--border);
-  }
-
-  .book-title {
-    color: var(--color-main);
-    font-family: var(--font-title);
-    font-size: clamp(1.8rem, 3.2vw, 2.3rem);
-    font-weight: 700;
-    letter-spacing: 0.01em;
-    line-height: 1.25;
-    margin: 6px 0 0;
-  }
-
-  .book-author {
-    font-size: 1rem;
-    color: var(--color-muted);
-    margin: 0;
-  }
-
-  .book-author .value {
-    color: var(--color-main);
-    font-weight: 600;
-  }
-
-  .book-meta-row {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 16px;
-    font-size: 0.85rem;
-    color: var(--color-faint);
-    font-family: var(--font-mono);
-    margin-top: 4px;
-  }
-
-  .book-tags {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  .book-tag {
-    background: var(--color-code);
-    padding: 2px 8px;
-    border-radius: 4px;
-    font-size: 0.75rem;
-  }
-
-  .book-verdict {
-    margin-top: 14px;
-    padding: 14px 18px;
-    border-radius: var(--radius);
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-  }
-
-  .verdict-title {
-    font-size: 0.78rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: var(--color-theme);
-    margin-bottom: 6px;
-    font-family: var(--font-mono);
-  }
-
-  .book-verdict p {
-    font-size: 0.95rem;
-    color: var(--color-muted);
-    margin: 0;
-    line-height: 1.6;
-  }
-
-  .notes-divider {
-    display: flex;
-    align-items: center;
-    margin-block: 40px 24px;
-    text-align: center;
-  }
-
-  .notes-divider::before,
-  .notes-divider::after {
-    content: "";
-    flex: 1;
-    border-bottom: 1px dashed var(--color-border);
-  }
-
-  .notes-divider span {
-    padding: 0 16px;
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--color-faint);
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    font-family: var(--font-mono);
-  }
-
-  .book-detail-footer {
-    margin-top: 48px;
-    padding-top: 24px;
-    border-top: 1px solid var(--color-border);
-  }
-
-  .back-link {
+  .book-hero { padding-bottom: 40px; animation: book-in .8s var(--ease); }
+  @keyframes book-in { from { opacity: 0; filter: blur(6px); transform: translateY(24px); } }
+  .back {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    color: var(--color-theme);
-    font-weight: 600;
-    text-decoration: none;
-    font-size: 0.9rem;
-    transition: opacity 0.2s ease;
+    min-height: 44px;
+    font-size: 13px;
+    color: var(--mute);
+    margin-bottom: 24px;
+    transition: color .3s, translate .4s var(--ease);
   }
-
-  .back-link:hover {
-    opacity: 0.75;
+  .back:hover { color: var(--ink); translate: -4px; }
+  .book-hero-grid {
+    display: grid;
+    align-items: center;
+    margin-top: 24px;
+    gap: 80px;
   }
-
-  @media (max-width: 680px) {
-    .book-detail-header {
-      grid-template-columns: 1fr;
-      gap: 24px;
-    }
-
-    .book-cover-stage {
-      justify-content: flex-start;
-    }
-
-    .book-detail-cover {
-      max-width: 160px;
-    }
+  .has-cover { grid-template-columns: 360px minmax(0, 1fr); }
+  .tilt {
+    display: grid;
+    place-items: center;
+    perspective: 1200px;
+    padding: 40px 0;
+  }
+  .book3d {
+    position: relative;
+    width: 260px;
+    aspect-ratio: 2 / 2.9;
+    transform-style: preserve-3d;
+    transform: rotateX(var(--rx, 6deg)) rotateY(var(--ry, -24deg));
+    transition: transform .8s var(--ease);
+    animation: float 6s ease-in-out infinite;
+  }
+  @keyframes float { 50% { translate: 0 -10px; } }
+  .front, .back-cover, .pages { position: absolute; inset: 0; }
+  .front, .back-cover { border-radius: 3px 8px 8px 3px; }
+  .front {
+    overflow: hidden;
+    transform: translateZ(18px);
+    box-shadow: 0 40px 80px -20px #0000008c, 0 0 60px -10px color-mix(in srgb, var(--a2) 60%, transparent);
+  }
+  .front img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .front::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, #00000059, #ffffff2e 3%, transparent 9%),
+                radial-gradient(circle at var(--gx, 30%) 20%, #ffffff52, transparent 45%);
+    mix-blend-mode: soft-light;
+    pointer-events: none;
+  }
+  .back-cover { background: var(--bg2); transform: translateZ(-18px); }
+  .pages {
+    inset: 4px -18px 4px auto;
+    width: 36px;
+    transform: rotateY(90deg);
+    background: repeating-linear-gradient(90deg, #f3eee4 0 2px, #d9d2c4 2px 3px);
+  }
+  .book-info { min-width: 0; overflow-wrap: anywhere; }
+  .book-meta { display: flex; flex-wrap: wrap; gap: 16px; color: var(--mute); font-size: 12px; }
+  .book-status { color: var(--a3); }
+  :global([data-theme="light"]) .book-status:not(.done) { color: color-mix(in srgb, var(--a3) 45%, var(--ink)); }
+  .book-status.done { color: var(--a1); }
+  h1 {
+    font-size: clamp(36px, 5.4vw, 72px);
+    font-weight: 900;
+    letter-spacing: .005em;
+    line-height: 1.2;
+    text-wrap: balance;
+    max-width: 18em;
+    margin: 12px 0 24px;
+  }
+  .book-author { color: var(--mute); font-size: 14px; margin: 0 0 16px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    color: var(--mute);
+    font-size: 12px;
+    padding: 6px 12px;
+  }
+  .verdict {
+    position: relative;
+    overflow: hidden;
+    max-width: 36em;
+    margin-top: 32px;
+    padding: 28px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    corner-shape: squircle;
+  }
+  .verdict::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: linear-gradient(var(--a1), var(--a2), var(--a3));
+  }
+  .verdict-title { font-size: 12px; color: var(--mute); margin: 0 0 8px; }
+  .verdict .serif { font-size: 20px; font-weight: 700; line-height: 1.8; color: var(--ink); margin: 0; }
+  .divider {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    color: var(--mute);
+    font-size: 12px;
+    text-align: center;
+    margin: 48px 0 56px;
+  }
+  .divider::before, .divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--line), transparent);
+  }
+  @media (max-width: 860px) {
+    .has-cover { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+    .book3d { width: 200px; }
   }
 </style>

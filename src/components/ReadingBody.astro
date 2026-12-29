@@ -1,0 +1,165 @@
+---
+import type { MarkdownHeading } from "astro";
+import { useTranslations, type Lang } from "@/i18n";
+
+interface Props {
+  headings?: MarkdownHeading[];
+}
+
+const { headings = [] } = Astro.props;
+const sections = headings.filter(({ depth }) => depth === 2 || depth === 3);
+const t = useTranslations(Astro.currentLocale as Lang);
+const toc = t({ en: "On this page", "zh-cn": "目录" });
+---
+
+<div class="reading-progress" aria-hidden="true"></div>
+<div class="reading-grid">
+  {sections.length > 0 && (
+    <nav class="reading-nav" aria-label={toc}>
+      <details class="reading-outline">
+        <summary class="mono">{toc}</summary>
+        <ol>
+          {sections.map(({ depth, slug, text }) => (
+            <li class:list={[{ nested: depth === 3 }]}>
+              <a href={`#${slug}`}>{text}</a>
+            </li>
+          ))}
+        </ol>
+      </details>
+    </nav>
+  )}
+  <article class="prose-custom"><slot /></article>
+</div>
+
+<template id="reading-code-bar">
+  <div class="code-bar mono">
+    <span class="code-dots" aria-hidden="true"></span>
+    <span class="code-lang"></span>
+    <button
+      type="button"
+      aria-live="polite"
+      data-copied={t({ en: "Copied", "zh-cn": "已复制" })}
+      data-selected={t({ en: "Selected, copy manually", "zh-cn": "已选中，请手动复制" })}
+    >{t({ en: "Copy", "zh-cn": "复制" })}</button>
+  </div>
+</template>
+
+<dialog class="image-viewer" aria-label={t({ en: "Enlarged image", "zh-cn": "图片预览" })}>
+  <button class="icon-btn" type="button" aria-label={t({ en: "Close", "zh-cn": "关闭" })}>×</button>
+  <img alt="" />
+</dialog>
+
+<script>
+  import "@/scripts/readingBody";
+</script>
+
+<style>
+  .reading-progress {
+    position: fixed;
+    z-index: 70;
+    inset: 0 0 auto;
+    height: 3px;
+    pointer-events: none;
+    transform: scaleX(0);
+    transform-origin: left;
+    background: linear-gradient(90deg, var(--a1), var(--a2), var(--a3));
+    box-shadow: 0 0 16px var(--a2);
+  }
+  .reading-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 720px) 240px;
+    justify-content: space-between;
+    gap: 64px;
+    min-width: 0;
+  }
+  article { grid-area: 1 / 1; min-width: 0; }
+  .reading-nav { grid-area: 1 / 2; }
+  .reading-outline {
+    position: sticky;
+    top: 120px;
+    max-height: calc(100vh - 160px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding-left: 16px;
+    border-left: 1px solid var(--line);
+    color: var(--mute);
+    overflow-wrap: anywhere;
+  }
+  summary { font-size: .75rem; letter-spacing: .2em; cursor: pointer; }
+  [open] summary { margin-bottom: 12px; list-style: none; }
+  [open] summary::-webkit-details-marker { display: none; }
+  .reading-nav a {
+    position: relative;
+    display: block;
+    padding: 6px 6px 6px 0;
+    font-size: .8125rem;
+    line-height: 1.6;
+    transition: color .3s, translate .3s var(--ease);
+  }
+  .nested a { padding-left: 14px; font-size: .75rem; }
+  .reading-nav a:is(:hover, [aria-current]) { color: var(--ink); }
+  [aria-current] { translate: 4px; }
+  [aria-current]::before {
+    content: "";
+    position: absolute;
+    left: -4px;
+    width: 2px;
+    height: 1.6em;
+    background: linear-gradient(var(--a1), var(--a2));
+  }
+  .code-bar {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid #ffffff0f;
+    background: #ffffff08;
+    font-size: .6875rem;
+  }
+  .code-dots {
+    margin: 0 32px 0 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #ff5f57;
+    box-shadow: 16px 0 #febc2e, 32px 0 #28c840;
+  }
+  .code-lang { flex: 1; color: #a8afc4; }
+  .code-bar button {
+    padding: 6px 10px;
+    min-height: 32px;
+    border-radius: 8px;
+    border: 1px solid #ffffff1a;
+    background: #ffffff0f;
+    color: #c9cddb;
+    font: inherit;
+  }
+  .code-bar button:is(:hover,:focus-visible) { color: white; border-color: #5ef2e6; }
+  .image-viewer {
+    margin: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    max-width: 94vw;
+    max-height: 92svh;
+    overflow: visible;
+  }
+  .image-viewer::backdrop { background: #04050adb; backdrop-filter: blur(10px); }
+  .image-viewer img {
+    display: block;
+    max-width: 94vw;
+    max-height: 88svh;
+    border-radius: 14px;
+    cursor: zoom-out;
+  }
+  .image-viewer button { position: fixed; top: 20px; right: 20px; color: white; background: #16182a; font-size: 24px; }
+  :global(html:has(.image-viewer[open])) { overflow: hidden; }
+  @media (max-width: 1024px) {
+    .reading-grid { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+    .reading-nav, article { grid-area: auto; }
+    .reading-outline { position: static; padding: 12px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+    .reading-outline summary { display: list-item; list-style: disclosure-closed; }
+    .reading-outline[open] summary { list-style: disclosure-open; }
+    .reading-nav a { padding-block: 10px; }
+  }
+</style>

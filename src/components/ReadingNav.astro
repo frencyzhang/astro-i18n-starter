@@ -1,0 +1,78 @@
+---
+import { useTranslations, type Lang } from "@/i18n";
+
+export interface ReadingLink {
+  href: string;
+  title: string;
+}
+interface Props {
+  previous?: ReadingLink;
+  next?: ReadingLink;
+}
+
+const { previous, next } = Astro.props;
+const t = useTranslations(Astro.currentLocale as Lang);
+---
+
+{(previous || next) && (
+  <nav class="reading-links" aria-label={t({ en: "More to read", "zh-cn": "更多阅读" })}>
+    {previous && (
+      <a href={previous.href} rel="prev">
+        <span class="mono">← {t({ en: "Previous", "zh-cn": "上一篇" })}</span>
+        <b class="serif">{previous.title}</b>
+      </a>
+    )}
+    {next && (
+      <a href={next.href} rel="next">
+        <span class="mono">{t({ en: "Next", "zh-cn": "下一篇" })} →</span>
+        <b class="serif">{next.title}</b>
+      </a>
+    )}
+  </nav>
+)}
+
+<style>
+  .reading-links {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+    margin-top: 64px;
+    padding-top: 40px;
+    border-top: 1px solid var(--line);
+  }
+  a {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: 28px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    corner-shape: squircle;
+    background: var(--card);
+    transition: border-color .3s, transform .5s var(--ease);
+  }
+  a[rel="next"] { grid-column: 2; text-align: right; }
+  a::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(120deg, var(--glow1), var(--glow2));
+    opacity: 0;
+    transition: opacity .5s;
+  }
+  a:is(:hover, :focus-visible) { border-color: var(--a2); transform: translateY(-4px); }
+  a:is(:hover, :focus-visible)::before { opacity: 1; }
+  span { color: var(--mute); font-size: .75rem; }
+  b { font-size: 1.25rem; line-height: 1.5; font-weight: 700; overflow-wrap: anywhere; }
+  @media (max-width: 760px) {
+    .reading-links { grid-template-columns: minmax(0, 1fr); }
+    a[rel="next"] { grid-column: 1; text-align: left; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    a:is(:hover, :focus-visible) { transform: none; }
+  }
+</style>

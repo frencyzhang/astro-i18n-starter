@@ -18,66 +18,48 @@ const links = [
 ];
 ---
 
-<footer class="site-footer l-content">
-  <p class="wordmark" aria-hidden="true">{t({ en: "Frency", "zh-cn": "晓风" })}</p>
-  <p class="section-title">
-    {t({ en: "Frency · Notes on software and building products", "zh-cn": "晓风 · 技术、独立开发与生活" })}
-  </p>
-  <nav class="site-nav" aria-label={t({ en: "Footer navigation", "zh-cn": "页脚导航" })}>
-    {links.map(([href, label]) => <a href={getRelativeLocaleUrl(locale, href)}>{label}</a>)}
-    {Object.entries(LOCALES).filter(([lang]) => lang !== locale).map(([lang, config]) => (
-      <a href={getRelativeLocaleUrl(lang, "/")} lang={lang} data-language>{config.label}</a>
-    ))}
-    <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-    <a href={`/${locale}/rss.xml`} target="_blank" rel="noopener noreferrer">RSS ↗</a>
-  </nav>
-  <div class="credits">
-    <span>©2024 - {new Date().getFullYear()} By {locale === "en" ? "Frency" : "Xiaofeng"}</span>
-    <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">苏ICP备2023046043号-3</a>
+<footer class="site-footer">
+  <div class="wrap">
+    <a class="wordmark serif" href="#top" data-back-to-top aria-label={t({ en: "Back to top", "zh-cn": "回到顶部" })}>{t({ en: "Frency", "zh-cn": "晓风" })}</a>
+    <div class="foot-row">
+      <p>{t({ en: "Frency · Software, indie development and life", "zh-cn": "晓风 · 技术、独立开发与生活" })}</p>
+      <nav aria-label={t({ en: "Footer navigation", "zh-cn": "页脚导航" })}>
+        {links.map(([href, label]) => <a href={getRelativeLocaleUrl(locale, href)}>{label}</a>)}
+        {Object.entries(LOCALES).filter(([lang]) => lang !== locale).map(([lang, config]) => (
+          <a href={getRelativeLocaleUrl(lang, "/")} lang={lang} data-language>{config.label}</a>
+        ))}
+        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        <a href={`/${locale}/rss.xml`} target="_blank" rel="noopener noreferrer">RSS ↗</a>
+      </nav>
+    </div>
+    <p class="credits mono">
+      ©2024 - {new Date().getFullYear()} By {locale === "en" ? "Frency" : "Xiaofeng"} ·{" "}
+      <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">苏ICP备2023046043号-3</a>
+    </p>
   </div>
 </footer>
 
 <style>
-  .site-footer {
-    padding-block: clamp(120px, 14vw, 200px) 48px;
-  }
+  .site-footer { margin-top: 80px; padding-block: 96px 40px; border-top: 1px solid var(--line); overflow: hidden; }
   .wordmark {
-    margin: 0 0 40px -.04em;
-    white-space: nowrap;
-    font: 700 clamp(120px, 26vw, 400px)/.85 var(--font-title);
-    letter-spacing: -.03em;
-    color: transparent;
-    -webkit-text-stroke: 1px var(--border-strong);
-    user-select: none;
+    display: block;
+    width: fit-content;
+    font-size: clamp(120px, 28vw, 360px);
+    font-weight: 900;
+    letter-spacing: -.02em;
+    line-height: .9;
+    margin-bottom: 48px;
+    background: var(--gradient) left center / 0% 100% no-repeat;
+    background-clip: text;
+    color: color-mix(in srgb, var(--ink) 8%, transparent);
+    transition: background-size 1.2s var(--ease);
   }
-  .wordmark:lang(en) { font-size: min(26vw, 400px); }
-  .site-footer .section-title {
-    font-size: clamp(1.75rem, 3.4vw, 3rem);
-    margin: 0;
-    max-width: 18ch;
-  }
-  .site-nav {
-    border-top: 1px solid var(--border-strong);
-    margin-top: 56px;
-    padding-top: 28px;
-    gap: 0 32px;
-  }
-  .site-nav a, .credits a { display: inline-flex; align-items: center; min-height: 44px; }
-  .credits {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 12px;
-    margin-top: 40px;
-    font: 400 .75rem/1.7 var(--font-mono);
-    letter-spacing: .16em;
-    text-transform: uppercase;
-    color: var(--text-muted);
-  }
-  .credits:lang(zh) { letter-spacing: .12em; }
-  .credits a:hover { color: var(--accent); }
-  @media (max-width: 640px) {
-    .site-nav { gap: 0 24px; }
-    .site-nav a { justify-content: center; min-width: 44px; }
-  }
+  .wordmark:lang(en) { font-size: min(23vw, 300px); line-height: 1.14; }
+  .wordmark:is(:hover, :focus-visible) { color: transparent; background-size: 100% 100%; }
+  .foot-row { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 32px; }
+  p { margin: 0; }
+  nav { display: flex; flex-wrap: wrap; gap: 0 8px; color: var(--mute); font-size: 14px; }
+  nav a { min-width: 44px; min-height: 44px; display: inline-flex; justify-content: center; align-items: center; padding: 0 6px; }
+  nav a:hover, .credits a:hover { color: var(--ink); }
+  .credits { font-size: 12px; margin-top: 40px; }
 </style>

@@ -1,38 +1,46 @@
 ---
 import Layout from "@/layouts/PostLayout.astro";
-import { getCollection, render } from "astro:content";
+import { LOCALES } from "@/i18n";
+import { newestFirst } from "@/utils/posts";
+import { getCollection, render, type CollectionEntry } from "astro:content";
+import { getRelativeLocaleUrl } from "astro:i18n";
 
 export async function getStaticPaths() {
   const posts = await getCollection("blog");
-
-  return posts.map((post) => {
-    const [lang, ...id] = post.id.split("/");
-    return { params: { lang, id: id.join("/") || undefined }, props: post };
+  return Object.keys(LOCALES).flatMap(lang => {
+    const sorted = posts.filter(post => post.id.startsWith(lang + "/")).sort(newestFirst);
+    const link = (post?: CollectionEntry<"blog">) => post && ({
+      href: getRelativeLocaleUrl(lang, `/blog/${post.id.slice(lang.length + 1)}/`),
+      title: post.data.title,
+    });
+    return sorted.map((post, index) => ({
+      params: { lang, id: post.id.slice(lang.length + 1) || undefined },
+      props: { post, previous: link(sorted[index + 1]), next: link(sorted[index - 1]) },
+    }));
   });
 }
 
 const { lang } = Astro.params;
-const post = Astro.props;
-
+const { post, previous, next } = Astro.props;
 const { Content, headings } = await render(post);
-const title = post.data.title;
-const description = post.data.description;
+const { title, description, date, categories, tags, cover } = post.data;
 
-// Estimate reading time from content
 const wordCount = (post.body || "").length;
 const readMinutes = Math.max(1, Math.ceil(wordCount / 350));
 const readingTime = lang === "en" ? `${readMinutes} min read` : `约 ${readMinutes} 分钟阅读`;
 ---
 
 <Layout
-  title={title}
-  description={description}
-  pubDate={post.data.date}
-  category={post.data.categories?.[0]}
-  tags={post.data.tags}
-  cover={post.data.cover}
-  headings={headings}
-  readingTime={readingTime}
+  {title}
+  {description}
+  pubDate={date}
+  category={categories?.[0]}
+  {tags}
+  {cover}
+  {headings}
+  {readingTime}
+  {previous}
+  {next}
 >
   <Content />
 </Layout>

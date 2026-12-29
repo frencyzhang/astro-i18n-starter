@@ -1,11 +1,12 @@
 ---
-import { localeParams, useTranslations, type Lang } from "@/i18n";
+import { HOME_POST_LIMIT, newestFirst } from "@/utils/posts";
+import { localeParams, type Lang } from "@/i18n";
 import Layout from "@/layouts/Base.astro";
+import ProjectGrid from "@/components/ProjectGrid.astro";
 import Hero from "@/components/Hero.astro";
 import ActivityLog from "@/components/ActivityLog.astro";
-import PostCard from "@/components/PostCard.astro";
+import HomeWriting from "@/components/HomeWriting.astro";
 import BookshelfSection from "@/components/BookshelfSection.astro";
-import { getRelativeLocaleUrl } from "astro:i18n";
 import { getCollection } from "astro:content";
 
 export function getStaticPaths() {
@@ -13,33 +14,17 @@ export function getStaticPaths() {
 }
 
 const locale = Astro.currentLocale as Lang;
-const t = useTranslations(locale);
 const posts = (await getCollection("blog", post => post.id.startsWith(locale + "/")))
-  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf())
-  .slice(0, 10);
+  .sort(newestFirst)
+  .slice(0, HOME_POST_LIMIT);
 const books = (await getCollection("books", book => book.id.startsWith(locale + "/")))
   .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf());
 ---
 
 <Layout isHome>
-  <Hero {locale} {posts} />
-  <div class="l-content">
-    <ActivityLog {locale} {posts} />
-
-    <section id="writing" aria-labelledby="writing-title">
-      <h2 class="section-title" id="writing-title">
-        <a href={getRelativeLocaleUrl(locale, "/blog/")}>{t({ en: "Writing", "zh-cn": "博客" })}</a>
-        <small>( {posts.length} )</small>
-      </h2>
-      <ol class="post-list">
-        {posts.map((post, index) => <PostCard {post} {index} heading="h3" />)}
-      </ol>
-    </section>
-
-    {books.length > 0 && <BookshelfSection {books} {locale} />}
-  </div>
+  <Hero {locale} />
+  <ActivityLog {locale} {posts} />
+  {posts.length > 0 && <HomeWriting {locale} {posts} />}
+  {books.length > 0 && <BookshelfSection {books} {locale} />}
+  <ProjectGrid {locale} home />
 </Layout>
-
-<style>
-  h2 a:hover { color: var(--accent); }
-</style>

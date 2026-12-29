@@ -1,0 +1,92 @@
+---
+import { getCollection } from "astro:content";
+import { Image } from "astro:assets";
+import { getRelativeLocaleUrl } from "astro:i18n";
+import { useTranslations, type Lang } from "@/i18n";
+
+interface Props { locale: Lang; home?: boolean }
+const { locale, home } = Astro.props;
+const t = useTranslations(locale);
+const projects = (await getCollection("projects", entry => entry.id.startsWith(locale + "/")))
+  .sort((a, b) => b.data.date.valueOf() - a.data.date.valueOf() || a.id.localeCompare(b.id, "en"));
+const Title = home ? "h3" : "h2";
+---
+
+{projects.length > 0 && (
+  <section id="projects" class:list={[{ "wrap section": home }]}>
+    {home && (
+      <div class="sec-head reveal">
+        <h2 class="sec-title"><span class="split">{t({ en: "Projects", "zh-cn": "项目" })}</span><sup>{String(projects.length).padStart(2, "0")}</sup></h2>
+        <a class="btn" href={getRelativeLocaleUrl(locale, "/projects/")}>{t({ en: "All projects", "zh-cn": "全部项目" })} →</a>
+      </div>
+    )}
+    <div class="proj-grid">
+      {projects.map(({ id, data: { title, description, date, cover } }) => (
+        <a class="project reveal" href={getRelativeLocaleUrl(locale, `/projects/${id.slice(locale.length + 1)}/`)}>
+          {cover && <div class="media"><Image src={cover} alt="" width={Math.min(cover.width, 1200)} loading="lazy" /></div>}
+          <div class="copy">
+            <time class="mono" datetime={date.toISOString()}>{date.toLocaleDateString(locale, { timeZone: "UTC" })}</time>
+            <Title>{title}</Title>
+            <p>{description}</p>
+          </div>
+        </a>
+      ))}
+    </div>
+  </section>
+)}
+<script>
+  for (const project of document.querySelectorAll<HTMLElement>(".proj-grid .project")) {
+    project.addEventListener("pointermove", event => {
+      if (event.pointerType === "touch") return;
+      const { left, top } = project.getBoundingClientRect();
+      project.style.setProperty("--mx", (event.clientX - left) + "px");
+      project.style.setProperty("--my", (event.clientY - top) + "px");
+    });
+  }
+</script>
+<style>
+  .proj-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .project {
+    --mx: 50%;
+    --my: 50%;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    corner-shape: squircle;
+    background: var(--card);
+    transition: transform .5s var(--ease);
+  }
+  .project::before, .project::after {
+    content: "";
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    transition: opacity .4s;
+  }
+  .project::before {
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    z-index: 1;
+    background: radial-gradient(320px at var(--mx) var(--my), var(--a1), var(--a2) 40%, transparent 70%);
+    mask: linear-gradient(black, black) content-box, linear-gradient(black, black);
+    mask-composite: exclude;
+  }
+  .project::after {
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(400px at var(--mx) var(--my), var(--glow1), transparent 60%);
+  }
+  .project:is(:hover, :focus-visible) { transform: translateY(-4px); }
+  .project:is(:hover, :focus-visible)::before, .project:is(:hover, :focus-visible)::after { opacity: 1; }
+  .media { aspect-ratio: 16 / 9; overflow: hidden; }
+  img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 1s var(--ease); }
+  .project:hover img { transform: scale(1.05); }
+  .copy { padding: 24px 28px 32px; overflow-wrap: anywhere; }
+  time { font-size: 12px; color: var(--mute); }
+  .copy :is(h2, h3) { margin: 4px 0 8px; font-size: 28px; }
+  p { margin: 0; font-size: 15px; line-height: 1.85; }
+  @media (max-width: 760px) { .proj-grid { grid-template-columns: 1fr; } }
+</style>
