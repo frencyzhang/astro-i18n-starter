@@ -1,0 +1,262 @@
+---
+title: "What can Google Analytics MCP tell me about 42 visits from ChatGPT?"
+description: "My site recorded 42 sessions from ChatGPT and 21 calculations. How many people actually used a calculator? I asked Codex eight questions about GA4 traffic, landing pages and events. Here are the prompts, a sample query and my read-only setup."
+date: 2026-12-31
+cover: ./cover.webp
+tags: ["Google Analytics", "GA4", "Codex", "MCP", "SEO"]
+categories: ["Tech Sharing"]
+---
+
+In [my last post about Google Search Console MCP](/en/blog/codex-google-search-console-mcp/), I counted the clicks my site got from Google’s AI search features. I still had a question that Search Console couldn’t answer. When someone followed a link in a ChatGPT answer, did they actually use one of my tools?
+
+I run a satellite communications site where I write about how satellites work and build online calculators. One of them takes your location and the satellite you want to point a dish at. It tells you which way to turn the dish and how far to tilt it up.
+
+I connected Google Analytics 4 (GA4) to Codex and looked at the 90 days from October 1 through December 29, 2026. GA4 attributed **42 sessions** to `chatgpt.com` and recorded **21 successful calculations** in those sessions.
+
+Twenty-one divided by 42 is exactly half. Did half my visitors from ChatGPT use a calculator?
+
+I added two columns to the same report. **Three users ran all 21 calculations in three sessions.** One session alone accounted for 12 of them.
+
+Here’s how I’d ask Codex to work through the numbers. You can substitute downloads, sign-ups or whatever action matters on your site. If you haven’t connected GA4 yet, [jump to the setup instructions](#connecting-ga4-mcp-to-codex).
+
+## Which GA4 MCP server did I use?
+
+I connected to `https://analyticsdata.googleapis.com/mcp/v1`. On December 31, I sent a `tools/list` request to that endpoint and got back four read-only tools.
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 [&_td]:[overflow-wrap:anywhere] max-sm:[&_th:first-child]:!w-[52%] max-sm:[&_td_code]:!text-[12px] max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Tool | What I use it for |
+| --- | --- |
+| [`run_report`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport) | Look up traffic sources, pages, users and events over a date range |
+| [`run_realtime_report`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runRealtimeReport) | See whether GA4 is receiving an event I just added |
+| [`get_metadata`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/getMetadata) | Find the dimensions and metrics available for a property, including registered custom fields |
+| [`check_compatibility`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/checkCompatibility) | Check which dimensions and metrics I can combine in a standard report |
+
+</div>
+
+A search for “Google Analytics MCP” will also turn up Google’s [open-source server](https://github.com/googleanalytics/google-analytics-mcp). You can [run it locally or host it yourself](https://developers.google.com/analytics/devguides/MCP). That version can list your accounts and properties. The remote endpoint I used didn’t offer that tool, so I copied the numeric property ID from GA4.
+
+## Eight questions I asked GA4 MCP
+
+I start with this prompt and keep the same site and date range for the rest unless I specify new dates.
+
+> Use the ga4 server’s run_report tool to query properties/123456789. Replace the number with my GA4 property ID. Use 2026-10-01 through 2026-12-29. First, list sessions by hostName and tell me the timeZone in the response. If there’s more than one hostname, let me choose one. For the rest of the analysis, request totals separately and fetch all pages of detail rows.
+
+My report returned one hostname and the Asia/Shanghai time zone. My site only loads GA4 after visitors consent to analytics, so these numbers leave out some visits.
+
+### 1. How much traffic did ChatGPT send?
+
+> Filter for an exact match on chatgpt.com in sessionSource. First, get total users, sessions and engaged sessions with no dimensions. Then group sessions by sessionSourceMedium.
+
+I got 31 users and 42 sessions, including 14 engaged sessions. The breakdown had two rows.
+
+- `chatgpt.com / ai-assistant` accounted for 40 sessions.
+- `chatgpt.com / referral` accounted for 2.
+
+I checked the same 90 days in GA4’s **Traffic acquisition** report. I switched the first column to **Session source / medium** and searched for `chatgpt.com`. The two rows matched the numbers from Codex. My GA4 interface is in Chinese, so I’ve included the English labels in the instructions.
+
+![GA4 Traffic acquisition shows 42 sessions from chatgpt.com, 40 under ai-assistant and 2 under referral](./images/ga4-source.jpg)
+
+If I’d looked only at referrals, I’d have missed 40 sessions. It’s also easy to pick `firstUserSourceMedium` here. That tells me how I first acquired a user. I wanted to know what brought them back on any given visit, so I used `sessionSourceMedium`.
+
+This report tells me how many sessions GA4 attributed to ChatGPT. I can’t see how often ChatGPT showed my links or what people asked it.
+
+### 2. Did people land on an article or a tool?
+
+> Keep the chatgpt.com session source filter. Get sessions and engagedSessions by landingPage. Keep each path in the results, then count sessions that started on articles, on tools or without a recorded landing page.
+
+Of the 42 sessions, 31 started on informational pages and 5 opened directly on calculators. The other 6 showed up as `(not set)`.
+
+Here are the first nine rows of the **Landing page** report with **Session source** set to exactly match `chatgpt.com`. Keep an eye on rows 6 and 9. We’ll check those two paths again in question 4.
+
+![GA4 landing pages. The pointing angle calculator in row 6 had three sessions and the link budget calculator in row 9 had two](./images/ga4-landing.jpg)
+
+An article about satellite spot beams came first with 7 sessions. That was more than both calculators combined. If I’d stopped here, I’d probably have written another article on the subject.
+
+### 3. How many people ran those 21 calculations?
+
+> Keep the source filter and add an exact match on calculation_success in eventName. Request eventCount, totalUsers and sessions together with no dimensions. Then break the results down by pagePath to see where each event fired.
+
+I added `calculation_success` to my site. It fires after someone changes an input and the calculator produces a valid result that stays stable for a second. Someone comparing a few antenna settings can easily trigger it several times on one page.
+
+In GA4’s **Events** report I filtered only by session source so I could see all the events together. The last row in this screenshot shows 21 events under **Event count** and 3 under **Total users**.
+
+![GA4 Events report showing 42 session_start events and 21 calculation_success events from three users](./images/ga4-events.jpg)
+
+The **12.07%** is 21 calculations out of 174 events. The **9.68%** is 3 users out of 31. To see how many visits included a calculation, I needed the sessions column from Codex.
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| Calculator | Events | Users | Sessions |
+| --- | ---: | ---: | ---: |
+| Antenna pointing angle | 12 | 1 | 1 |
+| Link budget | 9 | 2 | 2 |
+| Separate totals query | 21 | 3 | 3 |
+
+</div>
+
+What share of sessions from ChatGPT included at least one successful calculation? **3 out of 42, or about 7.1%.** How many users ran a calculation? Three of the 31 users GA4 recorded. Each question needs its own denominator.
+
+If you’re unsure which events your site tracks, ask Codex to list the last 28 days of events by `eventName` and count. Pick one from that list. My event name probably won’t turn up on your site.
+
+### 4. Did those three sessions start with an article?
+
+> Keep the source and event filters, then replace pagePath with landingPage. Match the landing paths against the results from question 2. For each landing page, show all sessions and the subset with a successful calculation. Keep unmatched rows.
+
+I went back to the **Landing page** report from question 2, kept the session source filter and added an exact match on `calculation_success` for **Event name**.
+
+![After both filters, GA4 shows two sessions starting on the link budget calculator and one on the pointing angle calculator](./images/ga4-success-landings.jpg)
+
+Of the 31 sessions that started on an article, **I couldn’t find a single one with a recorded calculation.**
+
+Only two landing pages appeared in the filtered report. Of the three sessions that started on the pointing angle calculator, one included a successful calculation. Both sessions that started on the link budget calculator did too.
+
+Those visitors went straight to the tools. Some readers may have just wanted to understand a concept. Others might have come back two days later to run the numbers. This report only follows what happened within a single session.
+
+<details class="rounded-lg border border-[var(--border)] p-4">
+<summary class="cursor-pointer font-semibold">See the MCP parameters I used for question 4</summary>
+
+These are the `params` I passed to `tools/call`, with a sample property ID. Drop `dimensions` for the totals. To see which page recorded the calculation, switch `landingPage` back to `pagePath`.
+
+<div class="text-left [--bg-muted:#24292e] [&_pre_code]:!whitespace-pre-wrap [&_pre_code]:![overflow-wrap:anywhere]">
+
+```json
+{
+  "name": "run_report",
+  "arguments": {
+    "property": "properties/123456789",
+    "dateRanges": [{"startDate": "2026-10-01", "endDate": "2026-12-29"}],
+    "dimensions": [{"name": "landingPage"}],
+    "metrics": [
+      {"name": "eventCount"},
+      {"name": "totalUsers"},
+      {"name": "sessions"}
+    ],
+    "dimensionFilter": {
+      "andGroup": {
+        "expressions": [
+          {"filter": {
+            "fieldName": "sessionSource",
+            "stringFilter": {"matchType": "EXACT", "value": "chatgpt.com"}
+          }},
+          {"filter": {
+            "fieldName": "eventName",
+            "stringFilter": {
+              "matchType": "EXACT",
+              "value": "calculation_success"
+            }
+          }}
+        ]
+      }
+    },
+    "orderBys": [{"metric": {"metricName": "sessions"}, "desc": true}],
+    "limit": "150"
+  }
+}
+```
+
+</div>
+
+This query already filters for successful calculations. To get the denominator, run a second query without the event filter, as in question 2. Using the three filtered sessions as the denominator would exclude everyone who didn’t run a calculation.
+
+</details>
+
+### 5. How did the same URL get nine views in one report and just one in another?
+
+> Clear the source and event filters. For December 24–30, run two reports. Group the first by landingPage and request sessions and screenPageViews. Group the second by pagePath and request screenPageViews. Find /tools/link-budget-calculator in each and explain what the two view counts mean.
+
+I ran into this while checking a week’s worth of traffic. Both rows showed the exact same URL, yet one had nine times as many views.
+
+- By landing page, one session started on the link budget calculator. **That session generated nine views across the site.**
+- By page path, **the calculator page itself got one view.**
+
+To see whether people kept opening the calculator, I’d check the second report. The first can count repeat views, so I can’t say that visitor saw nine different pages. The [GA4 field reference](https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema) defines both dimensions.
+
+### 6. Did Google account for all 29 lost organic search sessions?
+
+> Compare December 17–23 with December 24–30. Start with Organic Search sessions by sessionDefaultChannelGroup, then break them down by sessionSourceMedium. Filter to google / organic and find the landing pages that lost the most sessions.
+
+Organic search sessions on my site fell from 80 to 51. The `google / organic` row went from 60 to 42. The `bing / organic` row went from 15 to 5.
+
+If I’d gone straight to Search Console to investigate all 29 missing sessions, I’d have spent some time looking for ten Bing sessions in a Google report.
+
+### 7. Which Google query led to a successful calculation?
+
+> Go back to October 1 through December 29. In GA4, find sessions from google / organic that included a calculation_success event and group them by landing page. Use GSC MCP to look up the search queries that brought clicks to each URL. Show the two reports side by side for each page, with their dates and time zones.
+
+Say two different search terms brought clicks to a page one day, and GA4 recorded one calculation. Which term gets the credit?
+
+**These reports can’t tell me.** I can match the pages, but I can’t tie an individual calculation to a search term. Even the daily cutoffs differ. GSC uses US Pacific time and my GA4 property uses Beijing time. [Google explains why clicks and sessions can differ](https://developers.google.com/search/docs/monitor-debug/google-analytics-search-console?hl=en).
+
+### 8. How can I tell if anyone clicks a new button in an article?
+
+I want to try a small change. My link budget tutorial has a worked example using 12 GHz and a distance of 38,000 km. A reader who wants to try a different distance could click “Run this example” to open the calculator with those values filled in.
+
+I checked the tracking code. It uses `article_tool_click` for clicks on tool links in articles and `calculation_success` for a completed calculation. I haven’t verified the new button on the live site yet. Here’s the first check I’d run.
+
+> Use run_realtime_report to list events by eventName over the last 30 minutes. I’ll consent to analytics, click the button in the article once, then change the distance in the calculator. Check the counts for article_tool_click and calculation_success before and after the test. Flag any event you don’t see.
+
+The [realtime report](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runRealtimeReport) tells me whether GA4 received both events. Two counts alone can’t tell me whether the same person clicked and then calculated. And if the article has another link to the same calculator, the current event can’t distinguish that link from the button.
+
+I’d go back to question 4, narrow the list to articles with worked examples and count how many sessions that started there went on to include a calculation. To measure clicks on the button itself, I’d also need to track which link the reader used.
+
+## Connecting GA4 MCP to Codex
+
+### 1. Find the numeric property ID
+
+Open [Google Analytics](https://analytics.google.com/), select your site and click **Admin** in the bottom left. Under **Property settings**, expand **Property** and select **Property details**, highlighted in blue below.
+
+![The Property details item selected in the GA4 Admin menu](./images/ga4-admin.jpg)
+
+Use the copy button in the top right to copy the [numeric property ID](https://developers.google.com/analytics/devguides/reporting/data/v1/property-id). If you copied `123456789`, use `properties/123456789` in the query. The `G-` code in your tracking snippet is a measurement ID.
+
+### 2. Enable the Data API
+
+I already had a desktop OAuth client in Google Cloud from setting up GSC. I reused it and enabled the [Google Analytics Data API](https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com) in the same project. The status at the bottom right of this screenshot reads **Enabled**.
+
+![Google Cloud service details showing that analyticsdata.googleapis.com is enabled](./images/ga4-api-full.jpg)
+
+Under [Google Auth Platform → Data Access](https://console.cloud.google.com/auth/scopes), choose **Add or remove scopes**. Keep the existing GSC scope and add `https://www.googleapis.com/auth/analytics.readonly`. Google lists it under **Your sensitive scopes**. It lets the app view and download Analytics data.
+
+![The analytics.readonly scope and its description in Google Auth Platform](./images/ga4-readonly.jpg)
+
+If you’re starting from scratch, follow the [Personal mode screenshots in my previous post](/en/blog/codex-google-search-console-mcp/#connecting-search-console-to-codex) to create a desktop client and download the JSON file. The Google account you authorize needs permission to view the GA4 property. The Data API covers all the reports in this post.
+
+### 3. Sign in to GA4 separately
+
+Add these two sections to `~/.codex/config.toml` on your machine. If you already have a `ga4` entry, edit it in place. Replace the placeholders locally with `installed.client_id` and `installed.client_secret` from the desktop client JSON file. Keep the completed config private and out of Git.
+
+<div class="text-left [--bg-muted:#24292e] [&_pre_code]:!whitespace-pre-wrap [&_pre_code]:![overflow-wrap:anywhere]">
+
+```toml
+[mcp_servers.ga4]
+url = "https://analyticsdata.googleapis.com/mcp/v1"
+scopes = ["https://www.googleapis.com/auth/analytics.readonly"]
+enabled_tools = [
+  "run_report",
+  "run_realtime_report",
+  "get_metadata",
+  "check_compatibility"
+]
+
+[mcp_servers.ga4.oauth]
+client_id = "YOUR_CLIENT_ID"
+client_secret = "YOUR_CLIENT_SECRET"
+callback_url = "http://127.0.0.1/"
+```
+
+```bash
+codex mcp login ga4
+```
+
+</div>
+
+Save the file and run the login command above in your terminal. When the browser opens, choose an account with access to the property and check the read-only permission before you authorize it. Start a new Codex session and ask `run_report` for hostnames and session counts on a recent day. Compare them with the same day in GA4.
+
+I hit a misleading error when I went back to GSC. My terminal showed `OAuth metadata discovery failed` and suggested signing in again. The underlying error showed that the connection to Google had failed. My local proxy returned a 503. If you see the same message, check whether you can reach the address in the error before going through authorization again.
+
+## Which page would I change first?
+
+The spot beam article brought in seven sessions. Someone who comes to learn what a spot beam is may be happy to leave once they have an answer. I’ll leave the calculator out of that article.
+
+I’m more curious about the reader who gets to the end of the link budget example. Would they like to replace 38,000 km with their own distance? Next time I run the report in question 4, the page I hope to see is that tutorial.

@@ -1,0 +1,258 @@
+---
+title: "Google Analytics MCP 能查什么？我用 Codex 查了 ChatGPT 带来的 42 次访问"
+description: "42 次会话，21 次成功计算，究竟有几个人用过工具？用 8 个实际问题拆开 GA4 的来源、着陆页和事件，附 Google Analytics Data API 远程 MCP 的 Codex 只读配置和查询示例。"
+date: 2026-12-31
+cover: ./cover.webp
+tags: ["Google Analytics", "GA4", "Codex", "MCP", "SEO"]
+categories: ["技术分享"]
+---
+
+[上次写 Google Search Console MCP](/zh-cn/blog/codex-google-search-console-mcp/)，我查到了 Google 的 AI 搜索给网站带来多少次点击。还有个问题没法在 GSC 里查。有人在 ChatGPT 的回答里点了我的链接，进站以后，真的用过我做的工具吗？
+
+我有个卫星通信网站，一边写文章讲卫星怎么通信，一边做了几个在线计算器。比如你知道自己在哪儿、想对准哪颗卫星，填进去就能算出天线该朝哪边转、往上抬多少度。
+
+我把 Google Analytics 4（GA4）也接进了 Codex，查了 2026 年 10 月 1 日到 12 月 29 日这 90 天。GA4 里，来源是 `chatgpt.com` 的会话有 **42 次**，成功计算的事件有 **21 次**。
+
+拿 21 除以 42，刚好一半。要是把它写成「从 ChatGPT 来的访客，有一半用了计算器」，就错得有点远了。
+
+我让 Codex 在报表里多加了两列。**21 次计算，来自 3 位用户的 3 次会话。** 其中有 12 次，集中在同一次会话里。
+
+下面是我在 Codex 里会怎么问。你可以把计算换成下载、注册，或者自己网站上更关心的动作。还没接好的话，可以先看[文末的配置](#在-codex-里接入-ga4-mcp)。
+
+## 这次接的是哪个 GA4 MCP？
+
+我用的是 `https://analyticsdata.googleapis.com/mcp/v1`。12 月 31 日，我向这个地址请求了 `tools/list`，拿到 4 个只读工具。
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 [&_td]:[overflow-wrap:anywhere] max-sm:[&_th:first-child]:!w-[52%] max-sm:[&_td_code]:!text-[12px] max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| 工具 | 我会在什么时候用 |
+| --- | --- |
+| [`run_report`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport) | 查过去一段时间的来源、页面、用户和事件 |
+| [`run_realtime_report`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runRealtimeReport) | 刚给网站加了一个事件，看看有没有收到 |
+| [`get_metadata`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/getMetadata) | 找这个资源能用的维度和指标，包括已注册的自定义字段 |
+| [`check_compatibility`](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/checkCompatibility) | 确认哪些维度和指标可以放进同一张标准报表 |
+
+</div>
+
+搜「Google Analytics MCP」，还会找到 Google 的[开源项目](https://github.com/googleanalytics/google-analytics-mcp)。按[它的文档](https://developers.google.com/analytics/devguides/MCP)可以在本机运行，也可以自行部署。那一版能列账号和媒体资源。本文用的远程地址，实测返回的工具里没有这一项，所以我先去 GA4 复制了数字 ID。
+
+## 我用 GA4 MCP 查的 8 个问题
+
+第一次先发这段，后面的提问都沿用同一个网站和日期，另写日期的除外。
+
+> 用 ga4 的 run_report 查 properties/123456789，统计 2026-10-01 到 2026-12-29。先按 hostName 列出域名和会话数，告诉我返回的 timeZone。如果有多个域名，先列出来让我选。后面查总数请单独请求汇总，明细有多页就翻页。
+
+提问前，把 `123456789` 换成自己的媒体资源 ID。我的报表只返回了一个主机名，时区是上海。网站在用户同意分析统计后才加载 GA4，会漏掉一部分访问。
+
+### 1. ChatGPT 到底带来了多少访问？
+
+> 筛选 sessionSource 精确等于 chatgpt.com。先不分组，查总用户数、会话数和互动会话数。再按 sessionSourceMedium 分组，列出每种来源和媒介的会话数。
+
+汇总是 31 位用户，42 次会话，其中 14 次是互动会话。分组以后有两行。
+
+- `chatgpt.com / ai-assistant`，40 次。
+- `chatgpt.com / referral`，2 次。
+
+我又打开 GA4 的「流量获取情况」，选同样的 90 天，把第一列切到「带来会话的来源/媒介」，搜索 `chatgpt.com`。两行和 Codex 查到的一样。
+
+![GA4 流量获取情况。ChatGPT 的 42 次会话中，ai-assistant 有 40 次，referral 有 2 次](./images/ga4-source.jpg)
+
+如果只去引荐流量里找，我会漏掉 40 次。另一个容易选错的字段是 `firstUserSourceMedium`，它看用户第一次从哪来。我想知道这一次访问从哪来，用的是 `sessionSourceMedium`。
+
+这张表只能回答 GA4 把多少次访问归给了这个来源。ChatGPT 展示过几次链接、用户当时问了什么，我从这里看不到。
+
+### 2. 点进来的第一站，是文章还是工具？
+
+> 保留 chatgpt.com 的会话来源筛选，按 landingPage 查 sessions 和 engagedSessions。逐行保留路径。把文章、工具和没有记录着陆页的会话分开统计。
+
+42 次里，31 次从知识页进来，5 次直接打开了计算器，另外 6 次显示为 `(not set)`。
+
+下面是 GA4「着陆页」报告的前 9 行。我给这份报告加了一个过滤条件，让「会话来源」完全匹配 `chatgpt.com`。先记住第 6 和第 9 行，后面要回来对这两个数。
+
+![GA4 着陆页前九行。第 6 行指向角计算器有 3 次会话，第 9 行链路预算计算器有 2 次](./images/ga4-landing.jpg)
+
+排第一的是一篇讲卫星点波束的文章，有 7 次。两个计算器加起来也没它多。我要是只看这张表，接下来很可能会再写一篇相关的文章。
+
+### 3. 成功计算了 21 次，有几个人在算？
+
+> 保留来源筛选，再加一个条件，eventName 精确等于 calculation_success。先不加维度，一次返回 eventCount、totalUsers 和 sessions。再按 pagePath 拆开，看看事件在哪一页发生。
+
+`calculation_success` 是我自己埋的事件。读者改了输入，算出有效结果并稳定一秒，才会记一次。比如他想比较几个不同的天线参数，在同一页就能算好几次。
+
+在 GA4「事件」报告里，我只筛了会话来源，保留所有事件。看最后一行，同一个 `calculation_success`，左边是 21 次，右边是 3 位用户。
+
+![GA4 事件报告。session_start 有 42 次，calculation_success 有 21 次，涉及 3 位用户](./images/ga4-events.jpg)
+
+这行的 **12.07%** 是 21 次计算占全部 174 次事件的比例，**9.68%** 是 3 位用户占 31 位用户的比例。要知道有多少次访问算过，还得看 Codex 查回来的「会话数」。
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| 事件发生页 | 计算次数 | 用户数 | 会话数 |
+| --- | ---: | ---: | ---: |
+| 天线指向角计算器 | 12 | 1 | 1 |
+| 链路预算计算器 | 9 | 2 | 2 |
+| 单独查汇总 | 21 | 3 | 3 |
+
+</div>
+
+所以，如果问「来自 ChatGPT 的会话里，有多少次至少算过一次」，答案是 **3 ÷ 42，约 7.1%**。如果问有多少位用户算过，答案是 GA4 记录到的 31 位用户中有 3 位。两个问题用的分母也不同。
+
+如果你不确定自己的网站埋过哪些事件，可以先让 Codex 按 `eventName` 列出最近 28 天收到的事件和次数，再从里面挑一个。直接照抄我的事件名，多半查不到。
+
+### 4. 这 3 次会话，是看完文章再去算的吗？
+
+> 保留刚才的来源和事件条件，把 pagePath 换成 landingPage。用着陆页路径和第 2 问的结果对齐，列出每个入口的全部会话数，以及其中有成功计算的会话数。保留没匹配到的行。
+
+回到第 2 问的「着陆页」报告，保留会话来源条件，再加一条「事件名称」完全匹配 `calculation_success`。刚才那张表只剩两行。
+
+![GA4 着陆页按来源和成功计算事件过滤后只剩 3 次会话，链路预算 2 次，指向角 1 次](./images/ga4-success-landings.jpg)
+
+**3 次都从计算器进站。** 直接打开指向角计算器的 3 次会话里，1 次算过。直接打开链路预算计算器的 2 次会话里，2 次都算过。31 次从知识页进来的会话中，没查到成功计算记录。
+
+这几个人一进站就打开了工具。至于看文章的人，有人可能只想弄懂一个概念，有人也可能过了两天才回来算。这张表只看同一次会话，分不出来。
+
+<details class="rounded-lg border border-[var(--border)] p-4">
+<summary class="cursor-pointer font-semibold">展开看第 4 问实际用的 MCP 参数</summary>
+
+下面是传给 `tools/call` 的 `params`，资源 ID 换成了示例值。去掉 `dimensions` 就能查汇总。想知道计算发生在哪一页，把 `landingPage` 换回 `pagePath`。
+
+<div class="text-left [--bg-muted:#24292e] [&_pre_code]:!whitespace-pre-wrap [&_pre_code]:![overflow-wrap:anywhere]">
+
+```json
+{
+  "name": "run_report",
+  "arguments": {
+    "property": "properties/123456789",
+    "dateRanges": [{"startDate": "2026-10-01", "endDate": "2026-12-29"}],
+    "dimensions": [{"name": "landingPage"}],
+    "metrics": [
+      {"name": "eventCount"},
+      {"name": "totalUsers"},
+      {"name": "sessions"}
+    ],
+    "dimensionFilter": {
+      "andGroup": {
+        "expressions": [
+          {"filter": {
+            "fieldName": "sessionSource",
+            "stringFilter": {"matchType": "EXACT", "value": "chatgpt.com"}
+          }},
+          {"filter": {
+            "fieldName": "eventName",
+            "stringFilter": {
+              "matchType": "EXACT",
+              "value": "calculation_success"
+            }
+          }}
+        ]
+      }
+    },
+    "orderBys": [{"metric": {"metricName": "sessions"}, "desc": true}],
+    "limit": "150"
+  }
+}
+```
+
+</div>
+
+注意这里已经筛过成功事件。如果还想算比例，需要再查一次没有事件筛选的会话数，像第 2 问那样。把筛完的 3 次会话拿来当分母，就把没算过的人都排除了。
+
+</details>
+
+### 5. 同一个网址，怎么一张表是 9 次浏览，另一张只有 1 次？
+
+> 去掉来源和事件筛选，查 12 月 24 日到 30 日。第一张表按 landingPage 查 sessions 和 screenPageViews，第二张表按 pagePath 查 screenPageViews。找出 /tools/link-budget-calculator 这一行，分别解释两张表的浏览量。
+
+这是我查最近一周流量时遇到的。两张表里，网址一模一样，浏览量差了 9 倍。
+
+- 按着陆页查，有 1 次会话从链路预算计算器开始，**整次会话产生了 9 次浏览**。
+- 按页面路径查，**计算器这一页被浏览了 1 次**。
+
+如果我想知道读者有没有反复打开计算器，该看第二张。第一张表里的 9 次浏览也可能包含重复浏览，不能说他看了 9 个不同页面。[GA4 字段表](https://developers.google.com/analytics/devguides/reporting/data/v1/api-schema)里可以查到这些字段的定义。
+
+### 6. 自然搜索少了 29 次会话，都是 Google 掉的吗？
+
+> 对比 12 月 17–23 日和 24–30 日。先按 sessionDefaultChannelGroup 查 Organic Search 的会话数，再按 sessionSourceMedium 拆开。只取 google / organic 的会话，按着陆页找出减少最多的页面。
+
+我这个站的自然搜索会话从 80 降到 51。单看 `google / organic`，从 60 降到 42。再看 `bing / organic`，从 15 降到 5。
+
+假如把少掉的 29 次全拿到 GSC 里找原因，光 Bing 那 10 次就找不到。
+
+### 7. 能查到哪个 Google 搜索词带来了成功计算吗？
+
+> 回到 10 月 1 日到 12 月 29 日。在 GA4 里找出来自 google / organic 且发生过 calculation_success 的会话，按着陆页分组。再用 GSC MCP 查这些网址分别有哪些搜索词带来点击。把两份结果按页面并排放，标清各自的日期和时区。
+
+假如一个页面当天有两个词带来了点击，GA4 又恰好记了一次计算，这次计算该算给哪个词？
+
+**这两张报表回答不了。** 它们能对上的只有页面。还有一个细节，GSC 的日数据按美国太平洋时间算，我的 GA4 资源按北京时间算。[Google 也专门解释过点击和会话的差别](https://developers.google.com/search/docs/monitor-debug/google-analytics-search-console?hl=zh-cn)。
+
+### 8. 给文章加了一个按钮，怎么知道有没有人点？
+
+我想试的改动很小。讲链路预算的文章里有算例，频率是 12 GHz，距离是 38,000 公里。读者看完想换个距离，点一下「用这组参数再算一次」，就能带着原来的数字打开计算器。
+
+我在代码里给文章中的工具链接点击取名 `article_tool_click`，实际算出结果另记 `calculation_success`。上线后我会这样验。
+
+> 用 run_realtime_report 按 eventName 查最近 30 分钟收到的事件。我会在同意分析统计后，点一次文章里的复算链接，再到工具里改一次距离。操作前后各查一次 article_tool_click 和 calculation_success 的次数。没返回的就说没看到。
+
+[实时报告](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runRealtimeReport)适合先看有没有收到事件。同一篇文章如果有两处链接都指向同一个计算器，目前的埋点还分不出点了哪处。两项计数都增加，也不能断定是同一个人的操作。要看从文章进来以后有没有人算，我还得回到第 4 问。
+
+## 在 Codex 里接入 GA4 MCP
+
+### 第一步，找到数字 ID
+
+打开 [Google Analytics](https://analytics.google.com/)，选对网站，点左下角的「管理」。展开「媒体资源设置」下的「媒体资源」，点「媒体资源详细信息」。
+
+![GA4 管理菜单，蓝色选中项为媒体资源详细信息](./images/ga4-admin.jpg)
+
+在详情页右上角点「复制媒体资源 ID」，拿到[一串数字](https://developers.google.com/analytics/devguides/reporting/data/v1/property-id)。例如复制到的是 `123456789`，查询时就填 `properties/123456789`。埋点代码里那个 `G-` 开头的衡量 ID 用在别处。
+
+### 第二步，启用 Data API
+
+上次接 GSC 时，我已经在 Google Cloud 建了桌面应用客户端。这次沿用同一个客户端，在原项目里启用 [Google Analytics Data API](https://console.cloud.google.com/apis/library/analyticsdata.googleapis.com)。看下图右下角，状态已经是「已启用」就可以继续了。
+
+![Google Cloud 中 Google Analytics Data API 的服务名称和已启用状态](./images/ga4-api-full.jpg)
+
+再打开 [Google Auth Platform 的数据访问权限](https://console.cloud.google.com/auth/scopes)，点「添加或移除范围」，保留原来的 GSC 权限，添加 `https://www.googleapis.com/auth/analytics.readonly`。Google 把它列在「您的敏感范围」里，右侧的说明是「查看并下载您的 Google Analytics 数据」。
+
+![Google Auth Platform 敏感范围列表中的 analytics.readonly 及权限说明](./images/ga4-readonly.jpg)
+
+第一次接的朋友，可以照着[上一篇的个人模式截图](/zh-cn/blog/codex-google-search-console-mcp/#在-codex-里配置-gsc-mcp)创建桌面应用，下载 JSON。授权的账号要能查看这个 GA4 资源。只查本文的报表，启用 Data API 就够了。
+
+### 第三步，给 GA4 单独登录一次
+
+在本机 `~/.codex/config.toml` 里加下面两段。已经有 `ga4` 的就修改原配置。两个占位符换成自己桌面客户端 JSON 里的 `installed.client_id` 和 `installed.client_secret`，只在本机操作。不要把填完的配置发给别人或提交到仓库。
+
+<div class="text-left [--bg-muted:#24292e] [&_pre_code]:!whitespace-pre-wrap [&_pre_code]:![overflow-wrap:anywhere]">
+
+```toml
+[mcp_servers.ga4]
+url = "https://analyticsdata.googleapis.com/mcp/v1"
+scopes = ["https://www.googleapis.com/auth/analytics.readonly"]
+enabled_tools = [
+  "run_report",
+  "run_realtime_report",
+  "get_metadata",
+  "check_compatibility"
+]
+
+[mcp_servers.ga4.oauth]
+client_id = "YOUR_CLIENT_ID"
+client_secret = "YOUR_CLIENT_SECRET"
+callback_url = "http://127.0.0.1/"
+```
+
+```bash
+codex mcp login ga4
+```
+
+</div>
+
+保存配置后，在终端执行上面的登录命令。浏览器里选能查看资源的账号，核对读取权限再授权。新开一个 Codex 会话，让它用 `run_report` 查前几天某一天的主机名和会话数，跟 GA4 后台同一天的数据对一下。
+
+我这次也碰到了一个容易误判的报错。回头查 GSC 时，终端提示 `OAuth metadata discovery failed`，还建议重新登录。查了底层错误才发现，请求在连接 Google 时就断了，本机代理返回了 503。遇到同样的提示，先确认报错指向的地址能连通，再考虑要不要重新授权。
+
+## 最后，我会先改哪一页？
+
+那篇点波束的文章给我带来了 7 次会话。读者想弄懂波束是什么，读完离开，很正常。我没打算给它硬塞一个计算器。
+
+我更想看的是，已经把链路预算的例题读到最后的人，有没有兴趣把 38,000 改成自己的距离。下一次再查，最想看到的就是这篇教程出现在第 4 问的结果里。
