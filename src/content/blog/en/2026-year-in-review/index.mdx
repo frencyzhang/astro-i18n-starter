@@ -1,0 +1,142 @@
+---
+title: "My 2026 Personal Review"
+description: "Tinkered with 18 domains and still made almost nothing, posted daily on WeChat for a full year, went to several community meetups, and read 9 books. My execution got a little better than last year, and I plan to keep building steadily in 2027."
+date: 2027-01-01
+cover: ../../zh-cn/2026-year-in-review/cover.webp
+tags: ["Year-End Review", "Indie Web", "WeChat", "Reading", "Personal Reflections"]
+categories: ["Life & Reflections"]
+---
+
+In last year's summary, I wrote that I could no longer live without AI. That became even more true this year. Whether I am writing code at work, building websites in my spare time, or publishing daily posts on WeChat, AI helps with almost all of it. My main tools changed several times over the year too. I started out mostly using Claude, switched to ChatGPT after my accounts got banned, leaned heavily on GrokBot in September and October, and then paid $99 on [Black Friday](/en/blog/black-friday-2026-three-purchases/) for a year of Gemini. These days, Gemini and Antigravity are what I use most.
+
+## 1. Overview
+
+Time flies. Another year has gone by.
+
+At the end of last year, I said my execution was terrible and that eight months after joining Gefei's community I still hadn't made a cent. My execution did improve a bit this year. When I pulled together a list at the end of December, I had tinkered with 18 domains over the course of 2026, and I also kept my WeChat account updated every single day for a full year.
+
+Making money from websites, though, still hasn't worked out. Counting domain registrations and Cloudflare bills, I spent close to 2,000 RMB in total, while the only ad revenue I ever saw in a dashboard was $0.35, nowhere near the payout threshold. Thankfully, my WeChat account picked up a few small sponsored posts, so I at least saw a bit of money come back.
+
+## 2. Building Websites for Overseas Markets
+
+Building websites for overseas users took up most of my spare time this year.
+
+The happiest moment came from a game guide site I launched in late March. I had been watching Google Trends every day and spotted an upcoming game. To make sure it qualified for Gefei's April new-keyword contest, I even waited a few days before registering the domain, then put the site live the very next day.
+
+Checking the dashboard over those first few days was genuinely exciting. In the first week alone, Google Search gave that brand-new site nearly 40,000 impressions and more than 800 clicks, and by August it had reached almost 390,000 impressions in total. I had always heard people in the community say you could find a rising keyword, put up a site quickly, and get search traffic from Google. Trying it myself and watching it actually work felt great.
+
+![First-week Google Search Console stats for the March game guide site: 844 clicks and 39,000 impressions](../../zh-cn/2026-year-in-review/images/game-site-first-week-gsc.webp)
+
+Unfortunately, I was too focused on having AI churn out guide articles in bulk and paid almost no attention to quality. If a player got stuck in the game and clicked into my site, they couldn't even find a route map or a step-by-step screenshot. Traffic dropped in April and May, bounced back a little in June and July thanks to a few specific guides, and faded out once interest in the game cooled off. My Google AdSense application was rejected for "low-value content." In August, I wrote a long [failure retrospective](/en/blog/crimsondeserthq-failure-retrospective/) for the site with 38 screenshots. Even though it didn't work out commercially, it is still my highest-traffic site of the year and the one I am least willing to shut down, so I plan to keep it online and maintain it every now and then.
+
+After getting a taste of traffic in March, I spent the next few months chasing trends with several more sites. Looking back, I was mostly just gambling on luck.
+
+In January and March, I tried building mini-game sites that embedded other people's games in an iframe. They got a trickle of traffic for the first month or two, lost it once the trend passed, and were eventually shut down. In April, I built another game guide site using the same playbook. It barely got any traffic, and what I remember most is spending a whole week investigating why my Cloudflare bill went up from $5.94 to $6.44. Digging through the logs, I realized a leftover login-check endpoint from my template was throwing errors on repeat and eating CPU time. A game guide site had no reason to have user logins in the first place. I removed the login feature, and two months later I deleted the site too.
+
+In May, I put up a World Cup site. Almost nobody came, and I closed it as soon as the tournament ended. In June, I tried building a game community site, which had almost no visitors for the first two months before slowly picking up a little traffic; that one is still running. That same month, I saw a small game go viral on X and built one along similar lines. Getting AI to debug a game took a lot of effort, and only after finishing did it hit me: even if people searched the game's name on Google, they were looking for the original site they saw on X, not mine. In July, I built another game guide site alongside a Shengcai bootcamp and hooked up Adsterra, which brought in my sole $0.35 of ad revenue for the year, though the game's popularity died out before I could ever withdraw it and I closed the site. I built one more guide site in August that I completely forgot about until I checked my billing records in December. Twice more, I bought domains on impulse while scrolling social media and never even put a site up.
+
+During those months, all I wanted was to find another fresh keyword and copy my March site all over again. One after another fell flat. By late August I had run out of steam and basically stopped trying for the next two or three months. Along the way, I entered eight or nine rounds of Gefei's monthly new-site contest and submitted around a dozen sites. In my first round, I placed 45th out of 49 sites, and I never once cracked the top 20. Thankfully, the rules changed in November so you get a small reward just for submitting a finished site.
+
+<div className="mx-auto max-w-xs">
+
+![Certificate for placing 45th in Gefei's March 2026 new-keyword website contest](../../zh-cn/2026-year-in-review/images/contest-45th-certificate.webp)
+
+</div>
+
+The one site that turned out differently was an industry site I started early in the year. At our annual company meeting, management talked about expanding overseas. Since I already knew a bit about the domain from my day job, I decided to build an industry site around it. It took nearly three months before traffic slowly started showing up. Along with English, I added two other languages. The funny part is that I can't read a word of Arabic, yet I stubbornly left the Arabic pages left-aligned at first. Only after hearing Xiaoping's talk on non-English websites did I switch them to right-to-left, and before long visitors from Arabic-speaking countries started trickling in.
+
+The articles on that site were also written by AI, and AdSense still rejected it for "low-value content." After getting rejected that many times, I really lost interest in doing pure content sites. I had built a few calculators on that site, though, and when I checked analytics near the end of the year, I saw that over the past 90 days, three visitors referred by ChatGPT had used the calculators 21 times in total, including one person who ran calculations 12 times in a row. Seeing that made me genuinely happy. At least the little tool I built was actually useful to someone, which feels much more worthwhile than pumping out AI articles.
+
+![GA4 event report for the industry site showing 3 visitors from ChatGPT triggering 21 completed calculations](../../zh-cn/2026-year-in-review/images/ga4-calculator-events.webp)
+
+Adding up my bills at the end of the year: after moving my sites from Vercel to Cloudflare starting in April, my Cloudflare Workers bills from March through December came to $57.36, and domain registrations cost $187.59 plus 120.84 RMB. It is funny when I think about it: I spent an entire week investigating an extra fifty cents on a server bill, yet didn't blink when dropping a dozen dollars on a new domain whenever I spotted a hot topic.
+
+Thankfully, going to Gefei's year-end conference in Shenzhen in December gave me my energy back. After coming home, I decided to set aside North America and Europe for a while and focus on East and Southeast Asia instead. Near the end of the year, I launched two new sites in niches AI helped me explore. For once, I slowed down before paying for the domains and checked the data across Semrush, Similarweb, and Ahrefs first, even ending up choosing a different target market from what AI had initially suggested. For the next three months, I plan to put most of my spare energy into these two sites.
+
+## 3. Paid Communities
+
+Now for the two paid communities I joined last year: Shengcai Youshu and Gefei's community.
+
+In Shengcai this year, my involvement still came down to two things: project bootcamps and offline meetups. I signed up for three bootcamps: niche WeChat accounts and AI video SaaS sites in March, overseas trending game sites in August, and personal AI assistants and English traffic sites in November. More than anything, having homework deadlines helped push me to actually build things.
+
+I went to two Shengcai offline meetups. On May 23, I traveled to Suzhou for a session on building "AI employees" and earned some community points by turning in my notes afterward. Looking back, I kind of wish I had signed up for the May 10 meetup in Nanjing instead, where people hiked Purple Mountain while chatting about AI. I barely get enough exercise as it is, so knocking out a workout and an AI meetup together would have been nice.
+
+The other one was a Codex hands-on meetup in Nanjing on August 2, where I got up on stage to give a talk about my March game guide site. It was my only offline talk of the year, and I bombed it. I got nervous as soon as I stood up there, stared at my slides reading them word for word, had almost zero interaction with the audience, and walked off feeling pretty embarrassed.
+
+Since almost all of my focus outside work is now on overseas websites and Shengcai doesn't have as many events specifically on that topic, and since Gefei's community also raised its renewal price, paying for both feels a bit steep. I will probably skip renewing Shengcai next term. Somewhere in the middle of the year, I also split an online ticket with a friend for an advanced English SEO summit, though listening to it made me realize I am still too much of a beginner to keep up with that level yet.
+
+For Gefei's community, I went to three offline events this year, in Shanghai, Hefei, and Shenzhen. The June meetup in Shanghai was honestly a bit disappointing: there were no guest speakers, it didn't feel very well prepared, and it was just Gefei talking solo the whole time. In September, I went to a smaller meetup in Hefei organized by Blank, where everyone sat around a big round table eating and talking, and the conversation flowed much more freely. At the December [Shenzhen conference](/en/blog/gefei-shenzhen-seo-first-users/), the live sessions felt decent in the room, and going back over the slide decks and transcripts at home afterward turned out to be even more rewarding. It brought back the motivation I had lost since August.
+
+![At the December Gefei overseas SEO conference in Shenzhen](../../zh-cn/2026-year-in-review/images/gefei-shenzhen-2026.webp)
+
+While I was in Shenzhen, I also took a [day trip to Hong Kong](/en/blog/hong-kong-day-trip-bank-cards/) to open bank accounts. In a single day, I got HSBC, Bank of China (HK), ZA Bank, Ant Bank, and Hang Seng sorted out, and opened Fosun as well, getting everything ready for receiving overseas payments down the road. After finishing around 4 p.m., I hopped on an open-top sightseeing bus. Hong Kong was windy and rainy that afternoon; people call that route the "Sunset Coaster," and mine turned into a "Rainstorm Coaster." Considering my websites have earned an unwithdrawable $0.35 so far, at least I now have plenty of bank cards waiting for the money.
+
+<div className="grid grid-cols-2 gap-3 sm:gap-5">
+
+![Passing HSBC and Bank of China while opening bank accounts in Hong Kong](../../zh-cn/2026-year-in-review/images/hk-hsbc-boc.webp)
+
+![Riding the open-top bus through a rainy Hong Kong evening](../../zh-cn/2026-year-in-review/images/hk-open-top-bus-rain.webp)
+
+</div>
+
+## 4. Work
+
+When it comes to my day job, my biggest feeling this year is still how much overtime there was. Plenty of evenings I got home with almost no energy left for my own projects. Around my [32nd birthday](/en/blog/turning-32/) in November, I thought carefully about where things stand. The job market out there isn't great right now, so my main priority at work is to hang on and at least make it to my five-year work anniversary next year to collect the long-service award. Having a steady paycheck underneath me makes it a lot less stressful to experiment with websites on the side.
+
+The best perk at work this year started in April, when my company began reimbursing AI subscription costs. Before April I had spent around 1,500 RMB out of pocket, and from April onward I was reimbursed for over 9,000 RMB in total. Not having to worry about subscription bills made trying out new models and coding tools a lot more fun.
+
+## 5. WeChat Official Accounts
+
+Compared with making zero real money from websites, my WeChat accounts gave me some nice encouragement this year.
+
+"Lenny 的增长笔记" (Lenny's Growth Notes), which I registered in late September last year, somehow stayed on a daily publishing schedule for the entire year with AI helping organize and format drafts. The first three months were rough: on January 1, 2026, I hit my 100th published post, while my follower count didn't reach 100 until January 19. On New Year's Day, I literally had more published articles than followers.
+
+Thankfully, a wave of traffic arrived between April and June. The account passed 500 followers at the end of May and 1,000 total bookmarks in June, bringing in a few dozen RMB a month from WeChat's built-in ad sharing. Around mid-year, someone from ByteDance also reached out in DMs for a few promotional collaborations, which brought in quite a few cloud vouchers and several hundred RMB in writing fees.
+
+Traffic cooled off quite a bit in the second half of the year, with only an occasional small spike. When I wrote my [one-year anniversary post](/en/blog/wechat-newsletter-first-year/) on September 24, the account had 915 followers. I set a small goal to reach 1,000 before the year ended, and three months later it is sitting at just over 970, so that goal will have to roll over into 2027.
+
+<div className="grid grid-cols-2 gap-3 sm:gap-5">
+
+![WeChat dashboard overview around the one-year mark of Lenny's Growth Notes](../../zh-cn/2026-year-in-review/images/wechat-account-overview.webp)
+
+![WeChat milestone record showing 300 published posts](../../zh-cn/2026-year-in-review/images/wechat-publishing-milestones.webp)
+
+</div>
+
+I will keep updating Lenny's Growth Notes while handing off a bit more of the repetitive formatting and publishing work to AI. For my own writing, I want to spend more time on my personal account, "晓风AI增长". That account also reached 100 followers and unlocked publisher ads in mid-March. Whenever I finish a book, watch a movie, or hit a snag building websites, all the stray thoughts that don't belong on Lenny's Growth Notes go there instead. Back in September, for instance, I went to see *Welcome to Dragon Restaurant*, started writing a movie review, and somehow ended up rambling about my left-aligned Arabic website again. I want to write more of those casual posts in 2027 and hopefully meet a few more like-minded friends through them.
+
+## 6. Everything Else
+
+On the reading front, I stayed with Zhou Zuoluo's book club from its second cohort into its third, adding nine reading notes to my blog's [bookshelf](/en/books/). In the first half of the year I read *The Wisdom of Life*, *The Power of Now*, *The Almanack of Naval Ravikant*, *Thinking, Fast and Slow*, and *The Conquest of Happiness*. In the second half it was *Becoming Steve Jobs*, *The Road Less Traveled*, *Van Gogh: The Life*, and a reread of *TED Talks*.
+
+That is noticeably fewer than the twenty-plus books I read last year, and to be honest, four of the nine weren't even finished: I got about 80% through *The Road Less Traveled*, a little past halfway through *Van Gogh: The Life* (which kept reminding me of *The Moon and Sixpence*), and didn't finish *The Wisdom of Life* or *Thinking, Fast and Slow* either. Most of my reading was still digital, around ninety percent of it on WeChat Read, whose membership I still heartily recommend.
+
+<div className="mx-auto max-w-md">
+
+![The 9 books on my reading list with the book club in 2026](../../zh-cn/2026-year-in-review/images/books-2026-grid.webp)
+
+</div>
+
+I specifically [reread *TED Talks*](/en/books/ted-talks-reread/) in December because bombing that talk in Nanjing in August kept bugging me. Sitting around a dinner table in Hefei, if someone asked how much money my game site made, I could easily joke and talk for half an hour about that $0.35 alone. Yet once I stood behind a podium screen, all I knew how to do was read off my slides. At the end of the day, I was just nervous and out of practice.
+
+Life outside of that was pretty quiet. I took a trip to Beijing with my family in September, and flipping through Amap's [annual recap](/en/blog/2026-year-end-recaps/) at the end of December showed that all my driving here and there added up to roughly 11,000 kilometers this year.
+
+<div className="mx-auto max-w-xs">
+
+![Amap's 2026 annual travel report: 297 days on the move and roughly 11,000 kilometers driven](../../zh-cn/2026-year-in-review/images/amap-driving-recap.webp)
+
+</div>
+
+## 7. Wrap-Up
+
+Overall, I feel like I still made progress this year. Last year I mostly daydreamed about building websites that make money; this year I actually built more than a dozen of them, felt the rush of getting real search traffic from Google, and stepped into plenty of real potholes along the way. Keeping a WeChat account updated every day for a full year counts for something too.
+
+My shortcomings are just as obvious. I still tend to start strong and fizzle out. I was full of energy in the first half of the year, got discouraged after chasing a string of hot keywords with nothing to show for it, and basically coasted from August onward. And when building sites, I kept hoping to get lucky and clone a hit instead of pausing to ask who would actually use the site and why.
+
+Last year I skipped setting any concrete New Year's resolutions. This time I will jot down a few small goals for 2027:
+
+1. Focus properly on my two new websites for the next three months, and stop buying impulse domains to chase passing trends.
+2. Enter Gefei's monthly new-keyword contest every single month without skipping.
+3. Get "Lenny 的增长笔记" past 1,000 followers, and write more original posts on "晓风AI增长".
+4. Give at least five offline talks or shares, small roundtable discussions included, and break the habit of reading off slides.
+5. Take my family somewhere new we haven't visited yet.
