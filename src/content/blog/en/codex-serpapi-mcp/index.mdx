@@ -1,0 +1,152 @@
+---
+title: "How far do 250 free searches go with SerpApi MCP in Codex?"
+description: "Connect SerpApi MCP to Codex on a Mac. Use the public coffee example to read Google results, compare five terms on Trends and budget 250 free searches a month."
+date: 2027-01-02
+cover: ./cover.webp
+tags: ["SerpApi", "Codex", "MCP", "SEO", "Google Trends"]
+categories: ["Tech Sharing"]
+---
+
+I wanted to check the first page of Google for 20 terms once a week and compare their popularity on Google Trends. Would SerpApi’s 250 free searches a month cover that?
+
+For four rounds a month, I’d budget **96 searches** for desktop results and Trends, or **176** if I checked mobile results too. Checking just ten terms every morning, on the other hand, would take 300 searches in a 30-day month.
+
+I’ll use SerpApi’s public `coffee` example to show how to connect Codex, what you can get from a single results page and how to work out a monthly budget.
+
+## What counts against the 250 free searches?
+
+SerpApi turns parts of a Google results page into fields that Codex can read through an MCP server. I can ask for titles, URLs, snippets and related searches separately. The [Free plan](https://serpapi.com/pricing) includes 250 searches a month. The pricing page lists an hourly throughput of 50.
+
+<div class="mx-auto max-w-sm">
+
+![SerpApi’s free plan costs $0 a month and lists 250 searches per month and 50 per hour](./images/free-plan.webp)
+
+</div>
+
+Could I save credits by asking Codex to show me only the top three results? I checked [how SerpApi counts searches](https://serpapi.com/pricing). It would only save me a little reading.
+
+- A successful search costs one credit whether it returns seven results, eight results or an empty list. Errors, failed searches and cache hits don’t count toward the monthly allowance.
+- The [Google Search API](https://serpapi.com/search-api) can reuse a cached response for an hour if the query and every parameter match. Switching cities, changing devices or asking for the next page changes the request. I leave caching on.
+- I check usage on the [dashboard](https://serpapi.com/dashboard). For a script, the free [Account API](https://serpapi.com/account-api) returns `this_month_usage` and `plan_searches_left`. The full response also includes the API key and email address. Keep those out of screenshots and chat.
+
+I now give Codex a search budget. A single request to “research the competition” can easily lead to a mobile search, a desktop search and a second page of results for each term.
+
+## Connecting SerpApi MCP to Codex on a Mac
+
+1. [Sign up for a free SerpApi account](https://serpapi.com/users/sign_up?plan=free). Once you’re signed in, click [API Key](https://serpapi.com/manage-api-key) in the sidebar and copy your API key.
+2. Open Terminal. These commands assume the default macOS shell, zsh, and an existing Codex CLI installation. Run this first line on its own, paste the key at the prompt and press Return. You won’t see the key as you type.
+
+<div class="text-left max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```zsh
+read -rs 'SERPAPI_API_KEY?SerpApi API key > '
+```
+
+</div>
+
+Run the next commands in the same terminal. The [Codex command in SerpApi’s documentation](https://serpapi.com/integrations/mcp) gets the bearer token from an environment variable, keeping the key out of the URL.
+
+<div class="text-left max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```zsh
+export SERPAPI_API_KEY
+codex mcp add serpapi \
+  --url https://mcp.serpapi.com/mcp \
+  --bearer-token-env-var SERPAPI_API_KEY
+codex mcp list
+codex
+```
+
+</div>
+
+Run `mcp add` once. In a new terminal, repeat the `read` and `export` steps before starting `codex`. A desktop app launched from the Dock may not see the variable you set in Terminal.
+
+I start a new session with this prompt.
+
+> List the names of the tools available on the serpapi server. Don’t run a search or print any credentials.
+
+I got `search`, `extract`, `search_dashboard` and `search_table`. The [server lets you list tools without a key](https://github.com/serpapi/serpapi-mcp#authentication). To check whether the key actually works, try just the first query below.
+
+## Which result actually ranks second?
+
+Open the [SerpApi Playground](https://serpapi.com/playground). The example searches for `Coffee` in Austin, Texas. You can follow along with the screenshots below or try this prompt in Codex to test your API key.
+
+![SerpApi Playground showing Coffee in Austin, Texas, with the country set to the US and language set to English](./images/playground.webp)
+
+> Call SerpApi’s search tool exactly once. Use engine=google to search for coffee in Austin, Texas, United States, with gl=us, hl=en and device=desktop. Read only page one. List the first three organic titles and links in order. Show local businesses and related questions in separate lists. Leave missing sections blank. Don’t paginate, retry or run another search.
+
+I specify `engine=google` because the [official MCP search tool](https://github.com/serpapi/serpapi-mcp#search-tool) defaults to `google_light` when the engine is omitted. That way I can follow the field names in the Google Search API example.
+
+<details>
+<summary>Show the MCP tool call for this search</summary>
+
+<div class="text-left max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```json
+{
+  "name": "search",
+  "arguments": {
+    "params": {
+      "engine": "google",
+      "q": "coffee",
+      "location": "Austin, Texas, United States",
+      "gl": "us",
+      "hl": "en",
+      "device": "desktop"
+    },
+    "mode": "complete"
+  }
+}
+```
+
+</div>
+
+</details>
+
+Here are two sections of the annotated example in the [Google Search API docs](https://serpapi.com/search-api). Wikipedia’s entry for Coffee is the first organic result. A map and three coffee shops follow it.
+
+<div class="mx-auto max-w-md">
+
+![Wikipedia is the first organic result, followed by a map and three coffee shops in a separate local results section](./images/coffee-local-results.webp)
+
+</div>
+
+Scroll past “People also ask” and you’ll see Eater’s guide to coffee shops in Austin. **The guide ranks second in organic results.** The three shops appear in `local_results`, so they take up no positions in `organic_results`.
+
+<div class="mx-auto max-w-md">
+
+![Below the related questions, SerpApi labels Eater’s Austin coffee guide as the second organic result](./images/coffee-questions.webp)
+
+</div>
+
+If I were writing a coffee guide, I’d open the Eater article first. Does it help people choose by neighborhood, price or taste? I’d keep the map listings as places to look into and save the questions from `related_questions`. All three lists came back in one response.
+
+## Does comparing five terms take five searches?
+
+The [Google Trends API](https://serpapi.com/google-trends-api) accepts up to five terms in a single time series comparison. Here’s how I’d ask Codex to run the example from the docs.
+
+> Call SerpApi’s search tool once with engine=google_trends, data_type=TIMESERIES and date=today 12-m. Put coffee,milk,bread,pasta,steak together in one q parameter and use worldwide coverage. Give the peak value and date for each series, flag any incomplete periods and report missing data without making another request.
+
+![SerpApi’s Google Trends example compares worldwide interest in coffee, milk, bread, pasta and steak on one chart](./images/trends-comparison.webp)
+
+The example chart covers May 2021 through May 2022. Run the same request today and `today 12-m` will give you a different 12-month window.
+
+The comparison group matters. [Google explains how it scales interest](https://support.google.com/trends/answer/4365533?hl=en) so that 100 marks the peak for the selection. A zero can mean there was too little data. Four separate charts can each have a 100. If I want to compare two terms from different groups, I save a credit to run them together.
+
+## Budgeting a month of searches
+
+Assume every search succeeds and none hit the cache. The two examples above cost **two searches** in total. For a list of 20 terms, I’d check the first page for each term and run four Trends comparisons in groups of five. Here’s what four rounds a month would cost.
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 [&_th]:!whitespace-normal max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| What I check | Per round | 4 rounds |
+| --- | ---: | ---: |
+| Desktop results | 20 | 80 |
+| Add Trends | 20 + 4 | 96 |
+| Add mobile results too | 20 + 4 + 20 | 176 |
+
+</div>
+
+The last option takes 44 searches a round, leaving room for just six more in that hour. I’d keep the remaining 74 monthly searches for follow-up comparisons or an occasional look at page two.
+
+I usually start in [Google Search Console](/en/blog/codex-google-search-console-mcp/) with queries that already get impressions. Then I check visits and engagement on the corresponding landing pages in [Google Analytics](/en/blog/codex-google-analytics-mcp/). I spend a SerpApi credit when I want to see what else Google shows someone who searches for that term.

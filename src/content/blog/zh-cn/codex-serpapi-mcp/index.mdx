@@ -1,0 +1,152 @@
+---
+title: "把 SerpApi MCP 接入 Codex，每月免费 250 次搜索够用吗？"
+description: "用 SerpApi 官方咖啡示例在 Mac 上给 Codex 接入 MCP，分清 Google 自然结果、本地商家和相关问题，比较五个词的 Trends 走势，算清每月 250 次免费搜索能查多少。"
+date: 2027-01-02
+cover: ./cover.webp
+tags: ["SerpApi", "Codex", "MCP", "SEO", "Google Trends"]
+categories: ["技术分享"]
+---
+
+假设有 20 个词，想每周看一次 Google 首页，再比较一下它们在 Google Trends 上的走势。SerpApi 每月送的 250 次搜索能撑多久？
+
+我算了一下，按一个月查 4 轮，电脑端要用 **96 次**，加上手机端也只用 **176 次**。如果每天早上查 10 个词，光看一页搜索结果，30 天就要 300 次了。
+
+下面用 SerpApi 官方示例里的 `coffee` 走一遍。先接好 Codex，再看一页搜索结果里有哪些信息值得留，最后把这笔账拆开算。
+
+## 免费的 250 次是怎么算的？
+
+SerpApi 可以把 Google 搜索结果里的标题、链接、摘要、相关搜索等内容整理成结构化数据。通过它的 MCP 服务，Codex 可以直接读这些字段。我用的 [Free 套餐](https://serpapi.com/pricing) 每月有 250 次搜索，价格页列的每小时吞吐量是 50 次。
+
+<div class="mx-auto max-w-sm">
+
+![SerpApi 的 Free 套餐每月 0 美元，包含 250 次搜索，标注的每小时吞吐量为 50 次](./images/free-plan.webp)
+
+</div>
+
+如果只让 Codex 列前三条，能不能省点额度？我查了[计费说明](https://serpapi.com/pricing)，这样只能少读几行。
+
+- 一次成功的搜索，返回 7 条、8 条，甚至空结果，都算 1 次。报错、失败和命中缓存的搜索不扣月额度。
+- 按 [Google Search API 的缓存规则](https://serpapi.com/search-api)，搜索词和所有参数都相同，1 小时内可以复用缓存。换城市、换设备或翻到下一页，参数就变了。平时我会保留默认的缓存设置。
+- 我在 [Dashboard](https://serpapi.com/dashboard) 看用量。写脚本也可以调用免费的 [Account API](https://serpapi.com/account-api)，看 `this_month_usage` 和 `plan_searches_left`。原始响应里有密钥和邮箱，别把整段贴出来。
+
+所以我现在会直接告诉 Codex 这次能查几次。只说「帮我研究下竞品」，它要是把每个词的手机版、电脑版和第二页都查一遍，一句话就能花掉好几次。
+
+## 在 Mac 上给 Codex 接入 SerpApi MCP
+
+1. 在 SerpApi [注册免费账号](https://serpapi.com/users/sign_up?plan=free)。登录后，在左侧点 [API Key](https://serpapi.com/manage-api-key)，复制自己的 API 密钥。
+2. 打开 Mac 的终端。下面用的是默认的 zsh 和已安装好的 Codex CLI。先单独运行第一行，按提示粘贴密钥并回车。输入时屏幕不会显示密钥。
+
+<div class="text-left max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```zsh
+read -rs 'SERPAPI_API_KEY?SerpApi API key > '
+```
+
+</div>
+
+然后在同一个终端里运行下面几行。这里用 [SerpApi 官方给出的 Codex 命令](https://serpapi.com/integrations/mcp)，通过环境变量提供Bearer 凭据，网址里不用带密钥。
+
+<div class="text-left max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```zsh
+export SERPAPI_API_KEY
+codex mcp add serpapi \
+  --url https://mcp.serpapi.com/mcp \
+  --bearer-token-env-var SERPAPI_API_KEY
+codex mcp list
+codex
+```
+
+</div>
+
+`mcp add` 只需执行一次。新开终端时，需要重新输入并导出密钥，再启动 `codex`。从 Dock 打开的桌面应用也不一定能读到这个终端里的变量。
+
+连上后，我会先问一句。
+
+> 列出 serpapi 的工具名，先不要调用搜索，也不要输出任何凭据。
+
+我这次看到了 `search`、`extract`、`search_dashboard` 和 `search_table`。按[官方说明](https://github.com/serpapi/serpapi-mcp#authentication)，列工具不需要密钥。要验证密钥能不能用，直接拿下面第一个词试一次就好。
+
+## 一次搜索里，哪条才算自然排名第二？
+
+打开 [SerpApi Playground](https://serpapi.com/playground)，示例用的是 `Coffee`，地点选在美国得克萨斯州奥斯汀。想跟着看结果结构，直接读下方的官方示例就行。想测试自己的密钥，可以把这段话发给 Codex。
+
+![SerpApi Playground 里搜索 Coffee，地点是奥斯汀，国家和语言分别选了美国和英语](./images/playground.webp)
+
+> 只调用一次 SerpApi 的 search。用 engine=google 搜索 coffee，地点设为 Austin, Texas, United States，gl=us，hl=en，device=desktop。只读第一页，按原顺序列出前三条自然结果的标题和链接，把本地商家和相关问题单独列出。某一栏没返回就留空，不翻页，不重试，不再发起搜索。
+
+我会特意写上 `engine=google`。[官方 MCP 的 search 工具](https://github.com/serpapi/serpapi-mcp#search-tool)省略引擎时默认用 `google_light`。要对着 Google Search API 的文档看字段，最好先把引擎选对。
+
+<details>
+<summary>展开查看这一次搜索的 MCP 调用参数</summary>
+
+<div class="text-left max-sm:[&_pre_code]:!whitespace-pre-wrap max-sm:[&_pre_code]:![overflow-wrap:anywhere]">
+
+```json
+{
+  "name": "search",
+  "arguments": {
+    "params": {
+      "engine": "google",
+      "q": "coffee",
+      "location": "Austin, Texas, United States",
+      "gl": "us",
+      "hl": "en",
+      "device": "desktop"
+    },
+    "mode": "complete"
+  }
+}
+```
+
+</div>
+
+</details>
+
+来看 [Google Search API 文档](https://serpapi.com/search-api)里的两张局部截图。第一条自然结果是维基百科的 Coffee 词条，下面紧接着一张地图和三家咖啡店。
+
+<div class="mx-auto max-w-md">
+
+![官方示例中，维基百科排在自然结果第一位，地图和三家咖啡店另列在本地结果里](./images/coffee-local-results.webp)
+
+</div>
+
+继续往下看，先是「其他人还问了」，然后才是 Eater 的奥斯汀咖啡店指南。**这篇指南排在自然结果第二位。** 中间三家店出现在 `local_results` 里，不占 `organic_results` 的名次。
+
+<div class="mx-auto max-w-md">
+
+![相关问题下方的 Eater 咖啡店指南，在 SerpApi 的标注中是第二条自然结果](./images/coffee-questions.webp)
+
+</div>
+
+如果我在写咖啡店指南，就会先打开 Eater 那一条，看看它按街区、价位还是口味帮读者选店。地图里的三家店可以留作选题素材，`related_questions` 里的问题也能一起记下来。读这几组字段只用到刚才那一次返回。
+
+## 比较五个词的走势，要查五次吗？
+
+[Google Trends API](https://serpapi.com/google-trends-api) 的时间序列支持一次比较最多五个词。下面是文档里的公开示例，可以在 Codex 里这样问。
+
+> 只调用一次 SerpApi 的 search。用 engine=google_trends、data_type=TIMESERIES、date=today 12-m，把 coffee,milk,bread,pasta,steak 放进同一个 q，范围选全球。按时间列出五条曲线各自的峰值和日期，标出未结束的周期。缺少数据就说明，不补查。
+
+![SerpApi 官方示例中，Google Trends 在同一张图里比较 coffee、milk、bread、pasta 和 steak 的全球搜索热度](./images/trends-comparison.webp)
+
+图里是 2021 年 5 月到 2022 年 5 月的示例数据。今天重新运行，`today 12-m` 会取最近 12 个月，时间和曲线都会变。
+
+读图时我最在意比较范围。[Google 对热度指数的解释](https://support.google.com/trends/answer/4365533?hl=zh-Hans)里，100 代表所选条件下的相对峰值，0 也可能只是数据太少。分四组查询，四张图里就可能各有一个 100。要比较分属两组的词，我会把它们放到同一次请求里再看，并且给这次复查留出额度。
+
+## 每个月给 Codex 留多少次搜索？
+
+我按每次搜索都成功、都没命中缓存来估算。上面一次 Google 首页加一次 Trends 比较，合计 **2 次**。如果每轮固定查 20 个词，每个词只看第一页，Trends 每 5 个词一组，每月查 4 轮，用量是这样的。
+
+<div class="text-left [&_table]:!table [&_td]:!min-w-0 [&_th]:!min-w-0 [&_th]:!whitespace-normal max-sm:[&_table]:!text-sm max-sm:[&_td]:!px-1.5 max-sm:[&_th]:!px-1.5">
+
+| 每轮查什么 | 每轮次数 | 4 轮合计 |
+| --- | ---: | ---: |
+| 电脑端首页 | 20 | 80 |
+| 再加 Trends | 20 + 4 | 96 |
+| 再加手机端首页 | 20 + 4 + 20 | 176 |
+
+</div>
+
+最后一种每轮用 44 次，离每小时 50 次的上限只剩 6 次。一个月还剩 74 次，我会留给临时需要对比的词，或某条值得翻到第二页再看的结果。
+
+我通常先从 [Google Search Console](/zh-cn/blog/codex-google-search-console-mcp/) 里挑出已经有展示的查询，再用 [Google Analytics](/zh-cn/blog/codex-google-analytics-mcp/) 看对应落地页的访问和互动。等到需要弄清楚「用户搜这个词时，Google 到底给他看了什么」，再花一次 SerpApi 的额度。
